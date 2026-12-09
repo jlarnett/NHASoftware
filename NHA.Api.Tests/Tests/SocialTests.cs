@@ -15,7 +15,7 @@ namespace NHA.Api.Tests.Tests
 
             var post = new PostDTO
             {
-                Summary = Faker.Lorem.Paragraph(),
+                Summary = Faker.Lorem.Paragraphs(3, 10),
             };
 
             // Act

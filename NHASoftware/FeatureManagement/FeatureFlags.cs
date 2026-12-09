@@ -7,4 +7,5 @@ public static class FeatureFlags
     public static string CustomizedPostsEnabled = "CustomizedPostsEnabled";
     public static string SponsorAdsEnabled = "SponsorAdsEnabled";
     public static string GameWikiEnabled = "GameWikiEnabled";
+    public static string OnlineGames = "OnlineGames";
 }

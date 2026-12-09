@@ -110,7 +110,7 @@ namespace NHA.Website.Software.Services.SessionHistory
             return lastActiveTime;
         }
 
-        public async Task<IReadOnlyDictionary<string, DateTime?>> GetUsersLastActiveTimesAsync(IEnumerable<string> userIds)
+        public async Task<IReadOnlyDictionary<string, DateTime?>> GetUsersLastActiveTimesAsync(IEnumerable<string> userIds, CancellationToken cancellationToken = default)
         {
             var distinctUserIds = userIds
                 .Where(userId => !string.IsNullOrWhiteSpace(userId))
@@ -128,7 +128,7 @@ namespace NHA.Website.Software.Services.SessionHistory
 
             if (missingUserIds.Length > 0)
             {
-                var fetchedLastActiveTimes = await _unitOfWork.SessionHistoryRepository.GetLastSessionActivityForUsersAsync(missingUserIds);
+                var fetchedLastActiveTimes = await _unitOfWork.SessionHistoryRepository.GetLastSessionActivityForUsersAsync(missingUserIds, cancellationToken);
 
                 foreach (var userId in missingUserIds)
                 {

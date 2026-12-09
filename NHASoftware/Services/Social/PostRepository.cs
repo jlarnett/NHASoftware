@@ -13,15 +13,15 @@ public class PostRepository : GenericRepository<Post>, IPostRepository
     /// Accesses the EF context & gets all social media post. DOES NOT INCLUDE POST WITH ISDELETEDFLAG set to true
     /// </summary>
     /// <returns></returns>
-    public async Task<List<Post>> GetAllPostsWithIncludesAsync() => await _context.Posts!
+    public async Task<List<Post>> GetAllPostsWithIncludesAsync(CancellationToken cancellationToken = default) => await _context.Posts!
             .Include(p => p.User)
             .Include(p => p.ParentPost)
             .Where(p => p.IsDeletedFlag.Equals(false))
             .OrderByDescending(p => p.CreationDate)
             .AsNoTracking()
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
-    public async Task<List<Post>> GetParentPostsWithIncludesAsync(IEnumerable<int> hiddenPostIds, int pageNumber = 1, int pageSize = 10)
+    public async Task<List<Post>> GetParentPostsWithIncludesAsync(IEnumerable<int> hiddenPostIds, int pageNumber = 1, int pageSize = 10, CancellationToken cancellationToken = default)
     {
         if (pageNumber < 1) pageNumber = 1;
         if (pageSize < 1) pageSize = 10;
@@ -41,15 +41,15 @@ public class PostRepository : GenericRepository<Post>, IPostRepository
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .AsNoTracking()
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
-    public async Task<Post?> GetPostByIDWithIncludesAsync(int postId)
+    public async Task<Post?> GetPostByIDWithIncludesAsync(int postId, CancellationToken cancellationToken = default)
     {
-        return await _context.Posts!.Include(p => p.User).FirstOrDefaultAsync(p => p.Id.Equals(postId));
+        return await _context.Posts!.Include(p => p.User).FirstOrDefaultAsync(p => p.Id.Equals(postId), cancellationToken);
     }
 
-    public async Task<Dictionary<int, int>> GetCommentCountsByParentPostIdsAsync(IEnumerable<int> parentPostIds)
+    public async Task<Dictionary<int, int>> GetCommentCountsByParentPostIdsAsync(IEnumerable<int> parentPostIds, CancellationToken cancellationToken = default)
     {
         var parentPostIdList = parentPostIds.Distinct().ToList();
 
@@ -65,7 +65,7 @@ public class PostRepository : GenericRepository<Post>, IPostRepository
                 && !post.IsHiddenFromUserProfile
                 && !post.IsDeletedFlag)
             .GroupBy(post => post.ParentPostId!.Value)
-            .ToDictionaryAsync(group => group.Key, group => group.Count());
+            .ToDictionaryAsync(group => group.Key, group => group.Count(), cancellationToken);
     }
 
     /// <summary>
@@ -73,7 +73,7 @@ public class PostRepository : GenericRepository<Post>, IPostRepository
     /// </summary>
     /// <param name="userId">userId of the post you want to pull from DB</param>
     /// <returns>List of social media posts. </returns>
-    public async Task<List<Post>> GetUsersSocialPostsAsync(string userId, int pageNumber = 1, int pageSize = 10)
+    public async Task<List<Post>> GetUsersSocialPostsAsync(string userId, int pageNumber = 1, int pageSize = 10, CancellationToken cancellationToken = default)
     {
         if (pageNumber < 1) pageNumber = 1;
         if (pageSize < 1) pageSize = 10;
@@ -86,6 +86,6 @@ public class PostRepository : GenericRepository<Post>, IPostRepository
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .AsNoTracking()
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 }

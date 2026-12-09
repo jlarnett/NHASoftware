@@ -67,10 +67,10 @@ public class HomeController : Controller
     /// </summary>
     /// <returns></returns>
     [HttpGet]
-    public async Task<IActionResult> ReturnSocialPosts(int pageNumber = 1, int pageSize = HomeFeedPageSize)
+    public async Task<IActionResult> ReturnSocialPosts(int pageNumber = 1, int pageSize = HomeFeedPageSize, CancellationToken cancellationToken = default)
     {
-        var postDTOs = await _postBuilder.RetrieveParentPosts(_userManager.GetUserId(User) ?? "", pageNumber, pageSize);
-        await PopulatePostLastActiveTimesAsync(postDTOs);
+        var postDTOs = await _postBuilder.RetrieveParentPosts(pageNumber, pageSize, cancellationToken);
+        await PopulatePostLastActiveTimesAsync(postDTOs, cancellationToken);
         return PartialView("Social/_MultiPost", new MultiPostVM(postDTOs));
     }
 
@@ -81,14 +81,14 @@ public class HomeController : Controller
     /// <param name="id">postId you want to retrieve comments for</param>
     /// <returns>_MultiComment partial view result</returns>
     [HttpGet]
-    public async Task<IActionResult> ReturnCommentPosts(int? id, Guid? uuid)
+    public async Task<IActionResult> ReturnCommentPosts(int? id, Guid? uuid, CancellationToken cancellationToken = default)
     {
         if (id == null)
         {
             return BadRequest(new {sucess = false});
         }
 
-        var postDTOs = await _postBuilder.FindPostChildren(id);
+        var postDTOs = await _postBuilder.FindPostChildren(id, cancellationToken);
         return PartialView("Social/_MultiComment", new MultiPostVM(postDTOs, uuid));
     }
 
@@ -100,10 +100,10 @@ public class HomeController : Controller
     /// <param name="userId">Users Identity Id you want posts for</param>
     /// <returns>_MultiPost partial view result</returns>
     [HttpGet("GetAllPostForUser/{userId}")]
-    public async Task<IActionResult> GetAllPostForUser(string userId, int pageNumber = 1, int pageSize = HomeFeedPageSize)
+    public async Task<IActionResult> GetAllPostForUser(string userId, int pageNumber = 1, int pageSize = HomeFeedPageSize, CancellationToken cancellationToken = default)
     {
-        var postDTOs  = await _postBuilder.GetAllPostForUser(userId, pageNumber, pageSize);
-        await PopulatePostLastActiveTimesAsync(postDTOs);
+        var postDTOs  = await _postBuilder.GetAllPostForUser(userId, pageNumber, pageSize, cancellationToken);
+        await PopulatePostLastActiveTimesAsync(postDTOs, cancellationToken);
         return PartialView("Social/_MultiPost", new MultiPostVM(postDTOs));
     }
 
@@ -164,7 +164,7 @@ public class HomeController : Controller
 
     }
 
-    private async Task PopulatePostLastActiveTimesAsync(IEnumerable<PostDTO> posts)
+    private async Task PopulatePostLastActiveTimesAsync(IEnumerable<PostDTO> posts, CancellationToken cancellationToken)
     {
         var postList = posts.ToList();
         var userIds = postList
@@ -172,7 +172,7 @@ public class HomeController : Controller
             .Where(userId => !string.IsNullOrWhiteSpace(userId))
             .Cast<string>();
 
-        var lastActiveTimes = await _sessionTracker.GetUsersLastActiveTimesAsync(userIds);
+        var lastActiveTimes = await _sessionTracker.GetUsersLastActiveTimesAsync(userIds, cancellationToken);
 
         foreach (var post in postList)
         {

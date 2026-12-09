@@ -61,19 +61,19 @@ public class PostsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<Post>>> GetPosts()
+    public async Task<ActionResult<List<Post>>> GetPosts(CancellationToken cancellationToken)
     {
-        var posts = (await _unitOfWork.PostRepository.GetAllPostsWithIncludesAsync()).Where(p => p.ParentPostId == null);
+        var posts = (await _unitOfWork.PostRepository.GetAllPostsWithIncludesAsync(cancellationToken)).Where(p => p.ParentPostId == null);
         return Ok(posts);
     }
 
     [HttpGet("GetPostImages/{id}")]
-    public async Task<IActionResult> GetPostImages(int? id)
+    public async Task<IActionResult> GetPostImages(int? id, CancellationToken cancellationToken)
     {
         if (id == null)
             return NotFound();
 
-        var images = await _unitOfWork.PostImageRepository.GetPostImagesAsync(id);
+        var images = await _unitOfWork.PostImageRepository.GetPostImagesAsync(id, cancellationToken);
         var mediaDataSources = new List<object>();
 
         foreach (var image in images)
@@ -97,14 +97,14 @@ public class PostsController : ControllerBase
     }
 
     [HttpGet("GetPostMedia/{mediaId}")]
-    public async Task<IActionResult> GetPostMedia(int? mediaId)
+    public async Task<IActionResult> GetPostMedia(int? mediaId, CancellationToken cancellationToken)
     {
         if (mediaId == null)
         {
             return NotFound();
         }
 
-        var media = await _unitOfWork.PostImageRepository.GetPostMediaAsync(mediaId);
+        var media = await _unitOfWork.PostImageRepository.GetPostMediaAsync(mediaId, cancellationToken);
 
         if (media == null || string.IsNullOrWhiteSpace(media.FileExtensionType))
         {
@@ -113,7 +113,7 @@ public class PostsController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(media.MediaPath))
         {
-            var blobStream = await _postVideoStorage.OpenReadAsync(media.MediaPath, HttpContext.RequestAborted);
+            var blobStream = await _postVideoStorage.OpenReadAsync(media.MediaPath, cancellationToken);
 
             if (blobStream != null)
             {
@@ -138,7 +138,7 @@ public class PostsController : ControllerBase
 
     // PUT: api/Posts/5
     [HttpPut("{id}")]
-    public async Task<IActionResult> PutPost(int? id, PostDTO postDto)
+    public async Task<IActionResult> PutPost(int? id, PostDTO postDto, CancellationToken cancellationToken)
     {
         var post = _mapper.Map<PostDTO, Post>(postDto);
 
@@ -151,7 +151,7 @@ public class PostsController : ControllerBase
 
         try
         {
-            await _unitOfWork.CompleteAsync();
+            await _unitOfWork.CompleteAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -177,7 +177,7 @@ public class PostsController : ControllerBase
     [HttpPost("BasicPost")]
     [ValidateAntiForgeryToken]
     [Authorize]
-    public async Task<IActionResult> CreateBasicPost([FromForm] PostDTO postdto)
+    public async Task<IActionResult> CreateBasicPost([FromForm] PostDTO postdto, CancellationToken cancellationToken)
     {
         string textOnly = Regex.Replace(postdto.Summary, "<.*?>", string.Empty);
 
@@ -188,12 +188,12 @@ public class PostsController : ControllerBase
         }
 
         var post = AssignServerSidePostParameters(postdto);
-        await _unitOfWork.PostRepository.AddAsync(post);
-        var result = await _unitOfWork.CompleteAsync();
+        await _unitOfWork.PostRepository.AddAsync(post, cancellationToken);
+        var result = await _unitOfWork.CompleteAsync(cancellationToken);
 
         if (result > 0)
         {
-            var newlyCreatedPost = await _postBuilder.LocateNewlyCreatedPost(post);
+            var newlyCreatedPost = await _postBuilder.LocateNewlyCreatedPost(post, cancellationToken);
             _cacheLoadingManager.IncrementCacheChangeCounter(CachingKeys.Posts);
 
             _logger.Log(LogLevel.Information, "Post API successfully added new post to DB {post}", newlyCreatedPost);
@@ -219,7 +219,7 @@ public class PostsController : ControllerBase
     [ValidateAntiForgeryToken]
     [Authorize]
     [FeatureGate("CustomizedPostsEnabled")]
-    public async Task<IActionResult> CreateCustomizedPost([FromForm] PostDTO postdto)
+    public async Task<IActionResult> CreateCustomizedPost([FromForm] PostDTO postdto, CancellationToken cancellationToken)
     {
         string textOnly = Regex.Replace(postdto.Summary, "<.*?>", string.Empty);
 
@@ -244,21 +244,21 @@ public class PostsController : ControllerBase
         }
 
         var post = AssignServerSidePostParameters(postdto);
-        await _unitOfWork.PostRepository.AddAsync(post);
-        var result = await _unitOfWork.CompleteAsync();
+        await _unitOfWork.PostRepository.AddAsync(post, cancellationToken);
+        var result = await _unitOfWork.CompleteAsync(cancellationToken);
 
         if (result > 0)
         {
-            var newlyCreatedPost = await _postBuilder.LocateNewlyCreatedPost(post);
+            var newlyCreatedPost = await _postBuilder.LocateNewlyCreatedPost(post, cancellationToken);
 
             if (mediaFilesIncluded)
             {
-                var mediaSaveResult = await SavePostMediaToDatabase(newlyCreatedPost.Id, postdto.MediaFiles!);
+                var mediaSaveResult = await SavePostMediaToDatabase(newlyCreatedPost.Id, postdto.MediaFiles!, cancellationToken);
                 if (!mediaSaveResult)
                     return BadRequest(new { success = false, message = "Error saving post media to DB." });
             }
 
-            var newPost = await _postBuilder.LocateNewlyCreatedPost(post);
+            var newPost = await _postBuilder.LocateNewlyCreatedPost(post, cancellationToken);
             _cacheLoadingManager.IncrementCacheChangeCounter(CachingKeys.Posts);
 
             _logger.Log(LogLevel.Information, "Post API successfully added new post to DB {post}", newPost);
@@ -284,7 +284,7 @@ public class PostsController : ControllerBase
     [HttpPost("Report")]
     [ValidateAntiForgeryToken]
     [Authorize]
-    public async Task<IActionResult> ReportPost([FromForm] ReportedPost reportedPostDto)
+    public async Task<IActionResult> ReportPost([FromForm] ReportedPost reportedPostDto, CancellationToken cancellationToken)
     {
         var userId = _userManager.GetUserId(User);
 
@@ -294,7 +294,7 @@ public class PostsController : ControllerBase
             return BadRequest(new { success = false, message = "Failed to report post. PostId is required" });
 
         var exists = await _unitOfWork.ReportedPostRepository.FindWithoutTrackingAsync(p =>
-            p.PostId.Equals(reportedPostDto.PostId) && p.UserId!.Equals(userId));
+            p.PostId.Equals(reportedPostDto.PostId) && p.UserId!.Equals(userId), cancellationToken);
 
         if (exists.Any())
         {
@@ -308,9 +308,9 @@ public class PostsController : ControllerBase
             ReasonForReport = reportedPostDto.ReasonForReport,
             ExtraInformation = reportedPostDto.ExtraInformation,
 
-        });
+        }, cancellationToken);
 
-        var result = await _unitOfWork.CompleteAsync();
+        var result = await _unitOfWork.CompleteAsync(cancellationToken);
 
         if (result > 0)
         {
@@ -327,9 +327,9 @@ public class PostsController : ControllerBase
     /// <param name="id">Id of the post to delete</param>
     /// <returns>Returns jsonresult with success value. </returns>
     [HttpDelete("{id}")]
-    public async Task<IActionResult> DeletePost(int? id)
+    public async Task<IActionResult> DeletePost(int? id, CancellationToken cancellationToken)
     {
-        var post = await _unitOfWork.PostRepository.GetByIdAsync(id);
+        var post = await _unitOfWork.PostRepository.GetByIdAsync(id, cancellationToken);
         _logger.Log(LogLevel.Information, $"attempted to execute - {nameof(DeletePost)}, parameters - {HttpContext.Request.Body}");
 
         if (post == null)
@@ -340,7 +340,7 @@ public class PostsController : ControllerBase
 
         post.IsDeletedFlag = true;
         _unitOfWork.PostRepository.Update(post);
-        var result = await _unitOfWork.CompleteAsync();
+        var result = await _unitOfWork.CompleteAsync(cancellationToken);
 
         if (result > 0)
         {
@@ -361,9 +361,9 @@ public class PostsController : ControllerBase
     /// <param name="id">Id of the post to hide</param>
     /// <returns>IActionResult with success indicator whether post was successfully hidden or not. </returns>
     [HttpPost("Hide/{id}")]
-    public async Task<IActionResult> HidePost(int? id)
+    public async Task<IActionResult> HidePost(int? id, CancellationToken cancellationToken)
     {
-        var post = await _unitOfWork.PostRepository.GetByIdAsync(id);
+        var post = await _unitOfWork.PostRepository.GetByIdAsync(id, cancellationToken);
 
         if (post == null)
         {
@@ -378,8 +378,8 @@ public class PostsController : ControllerBase
             {
                 SessionId = sessionId,
                 PostId = id.Value
-            });
-            var result = await _unitOfWork.CompleteAsync();
+            }, cancellationToken);
+            var result = await _unitOfWork.CompleteAsync(cancellationToken);
             _cacheLoadingManager.IncrementCacheChangeCounter(CachingKeys.Posts);
             return result > 0 ? Ok(new { success = true, message = "Post was successfully hidden" }) : BadRequest(new { success = false, message = "Failed to add hidden post record to DB." });
         }
@@ -395,9 +395,9 @@ public class PostsController : ControllerBase
     /// <param name="id">Id of the post to hide</param>
     /// <returns>IActionResult with success indicator whether post was successfully hidden or not. </returns>
     [HttpDelete("Unhide/{id}")]
-    public async Task<IActionResult> UnhidePost(int? id)
+    public async Task<IActionResult> UnhidePost(int? id, CancellationToken cancellationToken)
     {
-        var post = await _unitOfWork.PostRepository.GetByIdAsync(id);
+        var post = await _unitOfWork.PostRepository.GetByIdAsync(id, cancellationToken);
 
         if (post == null)
         {
@@ -405,7 +405,7 @@ public class PostsController : ControllerBase
         }
 
         var sessionId = _cookieMonster.TryRetrieveCookie(CookieKeys.Session);
-        var hiddenPostRecords = await _unitOfWork.HiddenPostRepository.FindAsync(hp => hp.SessionId.Equals(sessionId) && hp.PostId.Equals(id));
+        var hiddenPostRecords = await _unitOfWork.HiddenPostRepository.FindAsync(hp => hp.SessionId.Equals(sessionId) && hp.PostId.Equals(id), cancellationToken);
 
         if (hiddenPostRecords.Count() > 0)
         {
@@ -414,7 +414,7 @@ public class PostsController : ControllerBase
                 _unitOfWork.HiddenPostRepository.Remove(record);
             }
 
-            var result = await _unitOfWork.CompleteAsync();
+            var result = await _unitOfWork.CompleteAsync(cancellationToken);
             _cacheLoadingManager.IncrementCacheChangeCounter(CachingKeys.Posts);
             return result > 0 ? Ok(new { success = true, message = "Post was successfully unhidden" }) : BadRequest(new { success = false, message = "Failed to remove hidden post record from DB." });
         }
@@ -430,9 +430,9 @@ public class PostsController : ControllerBase
     /// <param name="id">id of the post the developer wants reactivated. </param>
     /// <returns>IActionResult with success indicator whether post was successfully reactivated or not. </returns>
     [HttpDelete("Reactivate/{id}")]
-    public async Task<IActionResult> ReactivatePost(int? id)
+    public async Task<IActionResult> ReactivatePost(int? id, CancellationToken cancellationToken)
     {
-        var post = await _unitOfWork.PostRepository.GetByIdAsync(id);
+        var post = await _unitOfWork.PostRepository.GetByIdAsync(id, cancellationToken);
 
         if (post == null)
         {
@@ -441,7 +441,7 @@ public class PostsController : ControllerBase
 
         post.IsDeletedFlag = false;
         _unitOfWork.PostRepository.Update(post);
-        var result = await _unitOfWork.CompleteAsync();
+        var result = await _unitOfWork.CompleteAsync(cancellationToken);
 
         return result > 0 ? Ok(new { success = true }) : BadRequest(new { success = false });
     }
@@ -522,7 +522,7 @@ public class PostsController : ControllerBase
         return false;
     }
 
-    private async Task<bool> SavePostMediaToDatabase(int? postId, List<IFormFile> mediaFiles)
+    private async Task<bool> SavePostMediaToDatabase(int? postId, List<IFormFile> mediaFiles, CancellationToken cancellationToken)
     {
         List<PostImage> media = new List<PostImage>();
         List<string> createdMediaPaths = new List<string>();
@@ -535,7 +535,7 @@ public class PostsController : ControllerBase
 
                 if (IsVideoFileExtension(fileExtension))
                 {
-                    var relativeMediaPath = await _postVideoStorage.SaveAsync(mediaFile, HttpContext.RequestAborted);
+                    var relativeMediaPath = await _postVideoStorage.SaveAsync(mediaFile, cancellationToken);
                     createdMediaPaths.Add(relativeMediaPath);
 
                     media.Add(new PostImage
@@ -549,7 +549,7 @@ public class PostsController : ControllerBase
                 }
 
                 using var memoryStream = new MemoryStream();
-                await mediaFile.CopyToAsync(memoryStream);
+                await mediaFile.CopyToAsync(memoryStream, cancellationToken);
 
                 PostImage postImage = new()
                 {
@@ -561,13 +561,22 @@ public class PostsController : ControllerBase
                 media.Add(postImage);
             }
 
-            await _unitOfWork.PostImageRepository.AddRange(media);
-            var savePostImageResult = await _unitOfWork.CompleteAsync();
+            await _unitOfWork.PostImageRepository.AddRange(media, cancellationToken);
+            var savePostImageResult = await _unitOfWork.CompleteAsync(cancellationToken);
 
             if (savePostImageResult > 0)
             {
                 return true;
             }
+        }
+        catch (OperationCanceledException)
+        {
+            foreach (var createdMediaPath in createdMediaPaths)
+            {
+                await _postVideoStorage.DeleteAsync(createdMediaPath, CancellationToken.None);
+            }
+
+            throw;
         }
         catch (Exception ex)
         {

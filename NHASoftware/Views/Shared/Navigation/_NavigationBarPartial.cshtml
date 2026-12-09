@@ -66,6 +66,12 @@
                             <li>
                                 <a class="dropdown-item d-flex align-items-center justify-content-center gap-2" asp-area="" asp-controller="Game" asp-action="Index"><i class="bi bi-card-text"></i><span>Wiki</span></a>
                             </li>
+                            
+                            <feature name="@FeatureFlags.OnlineGames">
+                                <li>
+                                    <a class="dropdown-item d-flex align-items-center justify-content-center gap-2" asp-area="" asp-controller="Game" asp-action="FreeToPlayGames"><i class="bi bi-card-text"></i><span>f2p</span></a>
+                                </li>
+                            </feature>
                         </ul>
                     </li>
                 </feature>

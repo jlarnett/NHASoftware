@@ -9,7 +9,7 @@ public class PostImageRepository : GenericRepository<PostImage>, IPostImageRepos
     {
     }
 
-    public async Task<List<PostImage>> GetPostImagesAsync(int? postId)
+    public async Task<List<PostImage>> GetPostImagesAsync(int? postId, CancellationToken cancellationToken = default)
     {
         return await _context.PostImages!
             .AsNoTracking()
@@ -28,10 +28,10 @@ public class PostImageRepository : GenericRepository<PostImage>, IPostImageRepos
                         ? null
                         : postImage.ImageBytes
             })
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
-    public async Task<PostImage?> GetPostMediaAsync(int? mediaId)
+    public async Task<PostImage?> GetPostMediaAsync(int? mediaId, CancellationToken cancellationToken = default)
     {
         return await _context.PostImages!
             .AsNoTracking()
@@ -43,17 +43,17 @@ public class PostImageRepository : GenericRepository<PostImage>, IPostImageRepos
                 MediaPath = postImage.MediaPath,
                 ImageBytes = postImage.ImageBytes
             })
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<bool> HasImagesAttachedAsync(int? postId)
+    public async Task<bool> HasImagesAttachedAsync(int? postId, CancellationToken cancellationToken = default)
     {
         return await _context.PostImages!
             .AsNoTracking()
-            .AnyAsync(postImage => postImage.PostId == postId);
+            .AnyAsync(postImage => postImage.PostId == postId, cancellationToken);
     }
 
-    public async Task<HashSet<int>> GetPostIdsWithImagesAsync(IEnumerable<int> postIds)
+    public async Task<HashSet<int>> GetPostIdsWithImagesAsync(IEnumerable<int> postIds, CancellationToken cancellationToken = default)
     {
         var postIdsList = postIds.Distinct().ToList();
 
@@ -67,7 +67,7 @@ public class PostImageRepository : GenericRepository<PostImage>, IPostImageRepos
             .Where(postImage => postImage.PostId.HasValue && postIdsList.Contains(postImage.PostId.Value))
             .Select(postImage => postImage.PostId!.Value)
             .Distinct()
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         return [.. result];
     }

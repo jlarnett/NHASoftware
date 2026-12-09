@@ -29,6 +29,28 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+.post-like.like-button-animate,
+.post-dislike.like-button-animate {
+    animation: like-button-pop 280ms ease-out;
+}
+
+@keyframes like-button-pop {
+    0%, 100% {
+        transform: scale(1);
+    }
+
+    45% {
+        transform: scale(1.3);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .post-like.like-button-animate,
+    .post-dislike.like-button-animate {
+        animation: none;
+    }
+}
+
 .site-shell {
     background-color: var(--bs-body-bg);
 }
