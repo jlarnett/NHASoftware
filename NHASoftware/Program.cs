@@ -78,7 +78,8 @@ IMapper mapper = mapperConfig.CreateMapper();
 #region ManageBuilderServices
 
 //Application database config
-builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString!));
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer(connectionString!, sql => sql.EnableRetryOnFailure()));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
 {
