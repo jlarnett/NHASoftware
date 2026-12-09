@@ -1,0 +1,370 @@
+﻿@using NHA.Website.Software.Services.RepositoryPatternFoundationals
+@model NHA.Website.Software.Views.Game.Vms.IndexViewModel
+@inject IUnitOfWork unitOfWork
+
+@{
+    ViewData["Title"] = "Games";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<link rel="stylesheet" href="~/css/AnimePages.css" asp-append-version="true" />
+
+<div class="container py-4 anime-index-page">
+    <div class="card anime-index-panel border-primary shadow-sm bg-body-secondary">
+        <div class="card-body p-4">
+            <div class="d-flex flex-column flex-xl-row justify-content-between align-items-xl-center gap-3 mb-4">
+                <div>
+                    <h1 class="h3 mb-2">Free To Play Doodle Jump</h1>
+                    <p class="text-body-secondary mb-0">Bounce upward forever, chain springs, and climb as high as possible without falling.</p>
+                </div>
+                <div class="d-flex flex-wrap gap-2 game-hud">
+                    <span class="badge text-bg-primary px-3 py-2">Score <span id="phaser-score" class="ms-1">0</span></span>
+                    <span class="badge text-bg-danger px-3 py-2">Lives <span id="phaser-lives" class="ms-1">3</span></span>
+                    <span class="badge text-bg-warning px-3 py-2">Height <span id="phaser-time" class="ms-1">0</span></span>
+                    <span class="badge text-bg-info px-3 py-2">Best <span id="phaser-wave" class="ms-1">0</span></span>
+                </div>
+            </div>
+
+            <div class="rounded border border-primary-subtle overflow-hidden bg-dark-subtle p-2 game-stage-shell">
+                <div id="freeToPlayGame" class="mx-auto" style="max-width: 800px;"></div>
+            </div>
+
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mt-3">
+                <div>
+                    <div id="phaser-status" class="fw-semibold">Land on platforms to auto-jump and keep climbing.</div>
+                    <div class="small text-body-secondary mt-1">Move: Arrow keys or A/D · Wrap around the edges · Green springs launch you higher.</div>
+                </div>
+                <button type="button" id="phaser-restart" class="btn btn-outline-primary">Restart Run</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+    <script>
+        (() => {
+            const gameContainerId = 'freeToPlayGame';
+            const scoreElement = document.getElementById('phaser-score');
+            const livesElement = document.getElementById('phaser-lives');
+            const timeElement = document.getElementById('phaser-time');
+            const waveElement = document.getElementById('phaser-wave');
+            const statusElement = document.getElementById('phaser-status');
+            const restartButton = document.getElementById('phaser-restart');
+            const host = document.getElementById(gameContainerId);
+
+            if (!host || typeof Phaser === 'undefined') {
+                return;
+            }
+
+            if (window.freeToPlayPhaserGame) {
+                window.freeToPlayPhaserGame.destroy(true);
+                host.innerHTML = '';
+            }
+
+            const config = {
+                type: Phaser.AUTO,
+                parent: gameContainerId,
+                width: 800,
+                height: 500,
+                backgroundColor: '#10141c',
+                physics: {
+                    default: 'arcade',
+                    arcade: {
+                        gravity: { y: 0 },
+                        debug: false
+                    }
+                },
+                scale: {
+                    mode: Phaser.Scale.FIT,
+                    autoCenter: Phaser.Scale.CENTER_BOTH
+                },
+                scene: {
+                    preload,
+                    create,
+                    update
+                }
+            };
+
+            let player;
+            let cursors;
+            let keys;
+            let platforms;
+            let springs;
+            let statusText;
+            let isGameOver = false;
+            let highestPlayerY = 420;
+
+            const state = {
+                score: 0,
+                lives: 3,
+                height: 0,
+                best: 0
+            };
+
+            function preload() {
+                const graphics = this.make.graphics({ x: 0, y: 0, add: false });
+
+                graphics.fillStyle(0x4dabf7, 1);
+                graphics.fillRoundedRect(4, 0, 28, 34, 10);
+                graphics.fillStyle(0xffffff, 1);
+                graphics.fillCircle(13, 12, 3);
+                graphics.fillCircle(23, 12, 3);
+                graphics.generateTexture('player-block', 36, 34);
+
+                graphics.clear();
+                graphics.fillStyle(0x95d5b2, 1);
+                graphics.fillRoundedRect(0, 0, 92, 18, 8);
+                graphics.fillStyle(0x2d6a4f, 1);
+                graphics.fillRoundedRect(6, 4, 80, 8, 4);
+                graphics.generateTexture('platform-block', 92, 18);
+
+                graphics.clear();
+                graphics.fillStyle(0x74c69d, 1);
+                graphics.fillRoundedRect(0, 0, 28, 16, 8);
+                graphics.fillStyle(0xffffff, 0.85);
+                graphics.fillRect(6, 3, 16, 3);
+                graphics.fillRect(8, 8, 12, 3);
+                graphics.generateTexture('spring-orb', 28, 16);
+            }
+
+            function create() {
+                drawArena(this);
+
+                this.physics.world.setBounds(0, 0, 800, 500);
+                this.physics.world.gravity.y = 850;
+
+                player = this.physics.add.sprite(400, 410, 'player-block');
+                player.setCollideWorldBounds(false);
+                player.setBounce(0);
+                player.setDragX(900);
+                player.setMaxVelocity(280, 900);
+
+                platforms = this.physics.add.group({ allowGravity: false, immovable: true });
+                springs = this.physics.add.group({ allowGravity: false, immovable: true });
+
+                createStartingPlatforms.call(this);
+
+                statusText = this.add.text(16, 18, 'Land on platforms to auto-jump and keep climbing.', {
+                    fontFamily: 'Nunito Sans, sans-serif',
+                    fontSize: '20px',
+                    color: '#f8f9fa'
+                });
+
+                cursors = this.input.keyboard.createCursorKeys();
+                keys = this.input.keyboard.addKeys({
+                    left: Phaser.Input.Keyboard.KeyCodes.A,
+                    right: Phaser.Input.Keyboard.KeyCodes.D
+                });
+
+                this.physics.add.collider(player, platforms, bounceFromPlatform, shouldBounce, this);
+                this.physics.add.overlap(player, springs, triggerSpring, isFalling, this);
+
+                restartButton?.addEventListener('click', () => restartGame(this), { once: false });
+                syncHud();
+                setStatus('Land on platforms to auto-jump and keep climbing.');
+            }
+
+            function update() {
+                if (isGameOver) {
+                    return;
+                }
+
+                const speed = 240;
+                let moveX = 0;
+
+                if (cursors.left.isDown || keys.left.isDown) {
+                    moveX = -1;
+                } else if (cursors.right.isDown || keys.right.isDown) {
+                    moveX = 1;
+                }
+
+                player.setVelocityX(moveX * speed);
+
+                if (moveX < 0) {
+                    player.setFlipX(true);
+                } else if (moveX > 0) {
+                    player.setFlipX(false);
+                }
+
+                if (player.x < -18) {
+                    player.x = 818;
+                } else if (player.x > 818) {
+                    player.x = -18;
+                }
+
+                if (player.y < highestPlayerY) {
+                    const delta = highestPlayerY - player.y;
+                    player.y = highestPlayerY;
+                    scrollWorld.call(this, delta);
+                    state.score += Math.round(delta * 0.35);
+                    state.height += Math.round(delta * 0.5);
+                    state.best = Math.max(state.best, state.height);
+                    syncHud();
+                }
+
+                if (player.y > 540) {
+                    loseLife.call(this);
+                }
+            }
+
+            function bounceFromPlatform(playerSprite, platform) {
+                playerSprite.setVelocityY(-620);
+                playerSprite.setTint(0x4dabf7);
+                this.time.delayedCall(80, () => playerSprite.clearTint());
+            }
+
+            function shouldBounce(playerSprite, platform) {
+                return isFalling(playerSprite) && playerSprite.body.bottom <= platform.body.top + 18;
+            }
+
+            function isFalling(playerSprite) {
+                return playerSprite.body.velocity.y > 0;
+            }
+
+            function triggerSpring(playerSprite, spring) {
+                spring.disableBody(true, true);
+                playerSprite.setVelocityY(-860);
+                state.score += 40;
+                setStatus('Spring boost!');
+                syncHud();
+            }
+
+            function loseLife() {
+                state.lives -= 1;
+                syncHud();
+
+                if (state.lives <= 0) {
+                    endGame(`You fell. Final score: ${state.score}.`);
+                    return;
+                }
+
+                resetPlayer();
+                setStatus(`Careful. ${state.lives} lives remaining.`);
+            }
+
+            function resetPlayer() {
+                player.clearTint();
+                player.setPosition(400, 410);
+                player.setVelocity(0, -620);
+                highestPlayerY = 420;
+            }
+
+            function drawArena(scene) {
+                scene.add.rectangle(400, 250, 800, 500, 0x0d1b2a);
+                scene.add.rectangle(400, 250, 760, 460, 0x14213d).setStrokeStyle(2, 0x5dade2);
+
+                for (let i = 0; i < 18; i++) {
+                    scene.add.circle(
+                        Phaser.Math.Between(20, 780),
+                        Phaser.Math.Between(20, 480),
+                        Phaser.Math.Between(1, 3),
+                        0xffffff,
+                        Phaser.Math.FloatBetween(0.25, 0.8)
+                    );
+                }
+            }
+
+            function createStartingPlatforms() {
+                platforms.clear(true, true);
+                springs.clear(true, true);
+
+                const spacing = 78;
+                for (let i = 0; i < 8; i++) {
+                    const x = i === 0 ? 400 : Phaser.Math.Between(90, 710);
+                    const y = 470 - (i * spacing);
+                    createPlatform.call(this, x, y, i > 1 && Math.random() < 0.28);
+                }
+
+                resetPlayer();
+            }
+
+            function createPlatform(x, y, withSpring) {
+                const platform = platforms.create(x, y, 'platform-block');
+                platform.body.setAllowGravity(false);
+                platform.body.setImmovable(true);
+                platform.refreshBody();
+
+                if (withSpring) {
+                    const spring = springs.create(x, y - 16, 'spring-orb');
+                    spring.body.setAllowGravity(false);
+                    spring.body.setImmovable(true);
+                    spring.refreshBody();
+                }
+            }
+
+            function scrollWorld(delta) {
+                Phaser.Actions.IncY(platforms.getChildren(), delta);
+                Phaser.Actions.IncY(springs.getChildren(), delta);
+
+                recyclePlatforms.call(this);
+            }
+
+            function recyclePlatforms() {
+                let highestPlatformY = 500;
+                const platformChildren = platforms.getChildren();
+
+                platformChildren.forEach(platform => {
+                    highestPlatformY = Math.min(highestPlatformY, platform.y);
+
+                    if (platform.y > 540) {
+                        const springAbove = springs.getChildren().find(spring => Math.abs(spring.x - platform.x) < 4 && spring.y > 520);
+                        if (springAbove) {
+                            springAbove.destroy();
+                        }
+
+                        const newY = highestPlatformY - Phaser.Math.Between(65, 95);
+                        const newX = Phaser.Math.Between(90, 710);
+                        platform.setPosition(newX, newY);
+                        platform.refreshBody();
+                        highestPlatformY = newY;
+
+                        if (Math.random() < 0.25) {
+                            const spring = springs.create(newX, newY - 16, 'spring-orb');
+                            spring.body.setAllowGravity(false);
+                            spring.body.setImmovable(true);
+                            spring.refreshBody();
+                        }
+                    }
+                });
+            }
+
+            function restartGame(scene) {
+                Object.assign(state, {
+                    score: 0,
+                    lives: 3,
+                    height: 0,
+                    best: state.best
+                });
+
+                isGameOver = false;
+                createStartingPlatforms.call(scene);
+                setStatus('Fresh run started. Climb higher than before.');
+                syncHud();
+            }
+
+            function endGame(message) {
+                isGameOver = true;
+                player.setTint(0xadb5bd);
+                player.setVelocity(0, 0);
+                setStatus(message);
+            }
+
+            function syncHud() {
+                scoreElement.textContent = state.score;
+                livesElement.textContent = state.lives;
+                timeElement.textContent = state.height;
+                waveElement.textContent = state.best;
+            }
+
+            function setStatus(message) {
+                statusText?.setText(message);
+                if (statusElement) {
+                    statusElement.textContent = message;
+                }
+            }
+
+            window.freeToPlayPhaserGame = new Phaser.Game(config);
+        })();
+    </script>
+}

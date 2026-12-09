@@ -10,7 +10,7 @@ public class UserLikeRepository : GenericRepository<UserLikes>, IUserLikeReposit
 
     }
 
-    public async Task<List<UserLikes>> GetByPostIdsAsync(IEnumerable<int> postIds)
+    public async Task<List<UserLikes>> GetByPostIdsAsync(IEnumerable<int> postIds, CancellationToken cancellationToken = default)
     {
         var postIdsList = postIds.Distinct().ToList();
 
@@ -22,6 +22,6 @@ public class UserLikeRepository : GenericRepository<UserLikes>, IUserLikeReposit
         return await _context.Set<UserLikes>()
             .AsNoTracking()
             .Where(userLike => postIdsList.Contains(userLike.PostId))
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 }

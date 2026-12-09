@@ -3,6 +3,7 @@
     //Fired whenever the like icon is clicked for post
     $('#ContentFeed').on('click', '.post-like' ,function (e) {
         var EventBtn = $(e.target);
+        AnimateReactionButton(EventBtn);
         var currentBtnImageSrc = EventBtn.attr("src");
         var postId = EventBtn.attr("post-id");
         var uuid = EventBtn.attr("uuid");
@@ -22,23 +23,33 @@
 
             if (currentBtnImageSrc.toLowerCase() === "/images/facebook-like.png") {
 
+                EventBtn.attr("src", "/images/facebook-like-filled.png");
+                IncrementLikeCounterRedesign(EventBtn);
+
                 LikePost(userId, postId).then(function (data) {
                     if (data.success === true) {
-                        EventBtn.attr("src", "/images/facebook-like-filled.png");
-                        IncrementLikeCounterRedesign(EventBtn);
+                        // EventBtn.attr("src", "/images/facebook-like-filled.png");
+                        // IncrementLikeCounterRedesign(EventBtn);
                     }
                     else {
+                        EventBtn.attr("src", "/images/facebook-like.png");
+                        DecrementLikeCounterRedesign(EventBtn);
                         console.log("Failed sending like to API.");
                     }
                 });
             }
             else if (currentBtnImageSrc.toLowerCase() === "/images/facebook-like-filled.png") {
+                EventBtn.attr("src", "/images/facebook-like.png");
+                DecrementLikeCounterRedesign(EventBtn);
+
                 DeleteLike(userId, postId, false).then(function (data) {
                     if (data.success === true) {
-                        EventBtn.attr("src", "/images/facebook-like.png");
-                        DecrementLikeCounterRedesign(EventBtn);
+                        // EventBtn.attr("src", "/images/facebook-like.png");
+                        // DecrementLikeCounterRedesign(EventBtn);
                     }
                     else {
+                        EventBtn.attr("src", "/images/facebook-like-filled.png");
+                        IncrementLikeCounterRedesign(EventBtn);
                         console.log("Failed to send DELETE like request to API");
                     }
                 });
@@ -50,6 +61,7 @@
     $('#ContentFeed').on('click', '.post-dislike' ,function (e) {
 
         var EventBtn = $(e.target);
+        AnimateReactionButton(EventBtn);
         var currentBtnImageSrc = EventBtn.attr("src");
 
         var postId = EventBtn.attr("post-id");
@@ -68,24 +80,34 @@
 
             if (currentBtnImageSrc.toLowerCase() === '/images/dislike_remake.png') {
                 //SEND DISLIKE TO API
+                EventBtn.attr("src", "/images/dislike-filled.png");
+                IncrementDisLikeCounterRedesign(EventBtn);
+
                 LikePost(userId, postId, true).then(function (data) {
                     if (data.success === true) {
-                        EventBtn.attr("src", "/images/dislike-filled.png");
-                        IncrementDisLikeCounterRedesign(EventBtn);
+                        // EventBtn.attr("src", "/images/dislike-filled.png");
+                        // IncrementDisLikeCounterRedesign(EventBtn);
                     }
                     else {
+                        EventBtn.attr("src", "/images/dislike_remake.png");
+                        DecrementDisLikeCounterRedesign(EventBtn);
                         console.log("Failed sending dislike to API.");
                     }
                 });
             }
             else if (currentBtnImageSrc.toLowerCase() === "/images/dislike-filled.png") {
+                EventBtn.attr("src", "/images/dislike_remake.png");
+                DecrementDisLikeCounterRedesign(EventBtn);
+
                 //SEND DELETE DISLIKE REQUEST TO API
                 DeleteLike(userId, postId, true).then(function (data) {
                     if (data.success === true) {
-                        EventBtn.attr("src", "/images/dislike_remake.png");
-                        DecrementDisLikeCounterRedesign(EventBtn);
+                        // EventBtn.attr("src", "/images/dislike_remake.png");
+                        // DecrementDisLikeCounterRedesign(EventBtn);
                     }
                     else {
+                        EventBtn.attr("src", "/images/dislike-filled.png");
+                        IncrementDisLikeCounterRedesign(EventBtn);
                         console.log("Failed to send DELETE dislike request to API");
                     }
                 });
@@ -93,6 +115,12 @@
             }
         }
     });
+
+    function AnimateReactionButton(button) {
+        button.removeClass("like-button-animate");
+        void button[0].offsetWidth;
+        button.addClass("like-button-animate");
+    }
 
     function LikePost(userId, postId, isDislike = false) {
         //Send POST request to Gratitude API. Returns async promise of request response. 

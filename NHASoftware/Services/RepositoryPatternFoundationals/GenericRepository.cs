@@ -10,27 +10,27 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
     {
         _context = context;
     }
-    public async Task AddAsync(T entity)
+    public async Task AddAsync(T entity, CancellationToken cancellationToken = default)
     {
-        await _context.Set<T>().AddAsync(entity);
+        await _context.Set<T>().AddAsync(entity, cancellationToken);
     }
-    public async Task AddRange(IEnumerable<T> entities)
+    public async Task AddRange(IEnumerable<T> entities, CancellationToken cancellationToken = default)
     {
-        await _context.Set<T>().AddRangeAsync(entities);
+        await _context.Set<T>().AddRangeAsync(entities, cancellationToken);
     }
 
     public IEnumerable<T> Find(Expression<Func<T, bool>> expression)
     {
         return _context.Set<T>().Where(expression);
     }
-    public async Task<IEnumerable<T>> GetAllAsync()
+    public async Task<IEnumerable<T>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        return await _context.Set<T>().ToListAsync();
+        return await _context.Set<T>().ToListAsync(cancellationToken);
 
     }
-    public async Task<T?> GetByIdAsync(int? id)
+    public async Task<T?> GetByIdAsync(int? id, CancellationToken cancellationToken = default)
     {
-        return await _context.Set<T>().FindAsync(id);
+        return await _context.Set<T>().FindAsync([id], cancellationToken);
     }
     public void Remove(T entity)
     {
@@ -45,29 +45,29 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
         return _context.Update(entity);
     }
 
-    public async Task<int> CountAsync(Expression<Func<T, bool>> expression)
+    public async Task<int> CountAsync(Expression<Func<T, bool>> expression, CancellationToken cancellationToken = default)
     {
         return await _context.Set<T>()
             .Where(expression)
-            .CountAsync();
+            .CountAsync(cancellationToken);
     }
 
-    public async Task<IEnumerable<T>> FindAsync(Expression<Func<T, bool>> expression)
+    public async Task<IEnumerable<T>> FindAsync(Expression<Func<T, bool>> expression, CancellationToken cancellationToken = default)
     {
         return await _context.Set<T>()
             .Where(expression)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
-    public async Task<IEnumerable<T>> FindWithoutTrackingAsync(Expression<Func<T, bool>> expression)
+    public async Task<IEnumerable<T>> FindWithoutTrackingAsync(Expression<Func<T, bool>> expression, CancellationToken cancellationToken = default)
     {
         return await _context.Set<T>()
             .Where(expression)
             .AsNoTracking()
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
-    public async Task<IEnumerable<T>> GetResultPageAsync(int pageNumber = 1, int pageSize = 25)
+    public async Task<IEnumerable<T>> GetResultPageAsync(int pageNumber = 1, int pageSize = 25, CancellationToken cancellationToken = default)
     {
         if (pageNumber < 1) pageNumber = 1;
         if (pageSize < 1) pageSize = 10;
@@ -75,6 +75,6 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
         return await _context.Set<T>()
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 }

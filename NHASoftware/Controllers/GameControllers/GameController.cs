@@ -5,6 +5,7 @@ using NHA.Helpers.AlphabetSimplify;
 using NHA.Website.Software.Caching;
 using NHA.Website.Software.DBContext;
 using NHA.Website.Software.Entities.Game;
+using NHA.Website.Software.FeatureManagement;
 using NHA.Website.Software.Services.RepositoryPatternFoundationals;
 using NHA.Website.Software.Views.Game.GameVms;
 using NHA.Website.Software.Views.Game.Vms;
@@ -173,6 +174,12 @@ public class GameController : Controller
         }
         
         return NotFound();
+    }
+
+    [FeatureGate("OnlineGames")]
+    public IActionResult FreeToPlayGames()
+    {
+        return View("FreeToPlay");
     }
 
 }

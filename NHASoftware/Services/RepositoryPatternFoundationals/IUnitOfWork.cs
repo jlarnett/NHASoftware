@@ -27,5 +27,5 @@ public interface IUnitOfWork
     IGamePageRepository GamePageRepository { get; }
     IHiddenPostRepository HiddenPostRepository { get; }
     IReportedPostRepository ReportedPostRepository { get; }
-    Task<int> CompleteAsync();
+    Task<int> CompleteAsync(CancellationToken cancellationToken = default);
 }

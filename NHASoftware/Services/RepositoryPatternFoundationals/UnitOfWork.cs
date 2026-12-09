@@ -61,11 +61,15 @@ public class UnitOfWork : IUnitOfWork
     /// Saves all changes for unit of work service.
     /// </summary>
     /// <returns></returns>
-    public async Task<int> CompleteAsync()
+    public async Task<int> CompleteAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            return await _context.SaveChangesAsync();
+            return await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception e)
         {

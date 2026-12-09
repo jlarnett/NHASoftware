@@ -8,8 +8,6 @@ using NHA.Website.Software.Entities.Social_Entities;
 using NHA.Website.Software.Services.CacheLoadingManager;
 using NHA.Website.Software.Services.CookieMonster;
 using NHA.Website.Software.Services.RepositoryPatternFoundationals;
-using System.Security.Claims;
-using static Microsoft.ApplicationInsights.MetricDimensionNames.TelemetryContext;
 
 namespace NHA.Website.Software.Services.Social.PostBuilderService;
 
@@ -20,6 +18,7 @@ public class PostBuilder : IPostBuilder
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ICookieMonster _cookieMonster;
 
     public PostBuilder(ICacheLoadingManager cacheLoadingManager,
@@ -27,6 +26,7 @@ public class PostBuilder : IPostBuilder
         IUnitOfWork unitOfWork,
         IMapper mapper,
         UserManager<ApplicationUser> userManager,
+        IHttpContextAccessor httpContextAccessor,
         ICookieMonster cookieMonster)
     {
         _cacheLoadingManager = cacheLoadingManager;
@@ -34,6 +34,7 @@ public class PostBuilder : IPostBuilder
         _unitOfWork = unitOfWork;
         _mapper = mapper;
         _userManager = userManager;
+        _httpContextAccessor = httpContextAccessor;
         _cookieMonster = cookieMonster;
     }
 
@@ -41,25 +42,27 @@ public class PostBuilder : IPostBuilder
     /// Retrieves a paged list of parent posts in DB. Fully populates the PostDTOs & handles caching.
     /// </summary>
     /// <returns>a paged list of parent posts in DB in PostDTO format</returns>
-    public async Task<List<PostDTO>> RetrieveParentPosts(string currentUserId, int pageNumber = 1, int pageSize = 10)
+    public async Task<List<PostDTO>> RetrieveParentPosts(int pageNumber = 1, int pageSize = 10, CancellationToken cancellationToken = default)
     {
         if (pageNumber < 1) pageNumber = 1;
         if (pageSize < 1) pageSize = 10;
 
         var shouldReloadCache = _cacheLoadingManager.ShouldCacheReload(CachingKeys.Posts);
         var sessionId = _cookieMonster.TryRetrieveCookie(CookieKeys.Session);
-        var cacheKey = $"{CachingKeys.PopulatedPostDTOs}_{currentUserId}_{sessionId}_{pageNumber}_{pageSize}";
+        var cacheKey = $"{CachingKeys.PopulatedPostDTOs}_{sessionId}_{pageNumber}_{pageSize}";
 
         if (!_memoryCache.TryGetValue(cacheKey, out List<PostDTO>? populatedPostDTOs) || shouldReloadCache)
         {
-            populatedPostDTOs = await GeneratePostDTOList(await RetrieveParentPostFromRepository(pageNumber, pageSize));
+            populatedPostDTOs = await GeneratePostDTOList(await RetrieveParentPostFromRepository(pageNumber, pageSize, cancellationToken), cancellationToken);
             var cacheEntryOptions = new MemoryCacheEntryOptions()
                 .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
 
             _memoryCache.Set(cacheKey, populatedPostDTOs, cacheEntryOptions);
         }
 
-        return populatedPostDTOs!;
+        var responsePostDTOs = ClonePostDTOs(populatedPostDTOs!);
+        await PopulateReactionDetails(responsePostDTOs, cancellationToken);
+        return responsePostDTOs;
     }
 
     /// <summary>
@@ -68,12 +71,12 @@ public class PostBuilder : IPostBuilder
     /// </summary>
     /// <param name="id">PostId to obtain comments for</param>
     /// <returns>List of comment PostDTOs</returns>
-    public async Task<List<PostDTO>> FindPostChildren(int? id)
+    public async Task<List<PostDTO>> FindPostChildren(int? id, CancellationToken cancellationToken = default)
     {
-        var posts = await _unitOfWork.PostRepository.GetAllPostsWithIncludesAsync();
+        var posts = await _unitOfWork.PostRepository.GetAllPostsWithIncludesAsync(cancellationToken);
         var childrenPosts = posts.Where(p => p.ParentPostId == id && p.IsHiddenFromUserProfile == false).ToList();
         var postsDTOs = childrenPosts.Select(_mapper.Map<Post, PostDTO>).ToList();
-        return await PopulatePostDTODetails(postsDTOs);
+        return await PopulatePostDTODetails(postsDTOs, cancellationToken);
     }
 
     /// <summary>
@@ -81,11 +84,11 @@ public class PostBuilder : IPostBuilder
     /// </summary>
     /// <param name="userId">Users Identity Id you want posts for</param>
     /// <returns>postsDto IEnumerable</returns>
-    public async Task<List<PostDTO>> GetAllPostForUser(string userId, int pageNumber = 1, int pageSize = 10)
+    public async Task<List<PostDTO>> GetAllPostForUser(string userId, int pageNumber = 1, int pageSize = 10, CancellationToken cancellationToken = default)
     {
-        var posts = await _unitOfWork.PostRepository.GetUsersSocialPostsAsync(userId, pageNumber, pageSize);
+        var posts = await _unitOfWork.PostRepository.GetUsersSocialPostsAsync(userId, pageNumber, pageSize, cancellationToken);
         var postDTOs = posts.Select(_mapper.Map<Post, PostDTO>).ToList();
-        return await PopulatePostDTODetails(postDTOs);
+        return await PopulatePostDTODetails(postDTOs, cancellationToken);
     }
 
     /// <summary>
@@ -93,22 +96,22 @@ public class PostBuilder : IPostBuilder
     /// </summary>
     /// <param name="postId">postId to retrieve # of comments for</param>
     /// <returns>integer number of comments</returns>
-    public async Task<int> GetCommentCountForPost(int? postId)
+    public async Task<int> GetCommentCountForPost(int? postId, CancellationToken cancellationToken = default)
     {
         return await _unitOfWork.PostRepository.CountAsync(p =>
-            p.ParentPostId == postId && p.IsHiddenFromUserProfile == false && p.IsDeletedFlag == false);
+            p.ParentPostId == postId && p.IsHiddenFromUserProfile == false && p.IsDeletedFlag == false, cancellationToken);
     }
 
-    public async Task<PostDTO> LocateNewlyCreatedPost(Post post)
+    public async Task<PostDTO> LocateNewlyCreatedPost(Post post, CancellationToken cancellationToken = default)
     {
         var newPost = (await _unitOfWork.PostRepository.FindAsync(p =>
-            p.Summary.Equals(post.Summary) && p.UserId!.Equals(post.UserId) && p.CreationDate.Equals(post.CreationDate))).FirstOrDefault();
+            p.Summary.Equals(post.Summary) && p.UserId!.Equals(post.UserId) && p.CreationDate.Equals(post.CreationDate), cancellationToken)).FirstOrDefault();
 
         //Populating the postDto
         if (newPost != null)
         {
-            var newPostWithIncludes = await _unitOfWork.PostRepository.GetPostByIDWithIncludesAsync(newPost.Id.GetValueOrDefault());
-            var postDto = await PopulatePostDto(_mapper.Map<Post, PostDTO>(newPostWithIncludes!), []);
+            var newPostWithIncludes = await _unitOfWork.PostRepository.GetPostByIDWithIncludesAsync(newPost.Id.GetValueOrDefault(), cancellationToken);
+            var postDto = await PopulatePostDto(_mapper.Map<Post, PostDTO>(newPostWithIncludes!), [], cancellationToken);
             return postDto;
         }
 
@@ -120,76 +123,108 @@ public class PostBuilder : IPostBuilder
     /// </summary>
     /// <param name="posts">IEnumerable<Post></param>
     /// <returns>Populated list of postDTOs ready for use</returns>
-    private async Task<List<PostDTO>> GeneratePostDTOList(IEnumerable<Post> posts)
+    private async Task<List<PostDTO>> GeneratePostDTOList(IEnumerable<Post> posts, CancellationToken cancellationToken)
     {
         var postDTOs = posts.Select(_mapper.Map<Post, PostDTO>).ToList();
-        return await PopulatePostDTODetails(postDTOs);
+        await PopulatePostContentDetails(postDTOs, cancellationToken);
+        return postDTOs;
     }
 
-    /// <summary>
-    /// Goes through the entire list of post & repopulates the postDTOs with like counters. 
-    /// </summary>
-    /// <param name="postDTOs">List of postsDto objects.</param>
-    /// <returns>IEnumerable list of postDTOs with the like counters populated. </returns>
-    private async Task<List<PostDTO>> PopulatePostDTODetails(List<PostDTO> postDTOs)
+    private async Task<List<PostDTO>> PopulatePostDTODetails(List<PostDTO> postDTOs, CancellationToken cancellationToken)
     {
-        List<PostDTO> posts = [];
+        await PopulatePostContentDetails(postDTOs, cancellationToken);
+        await PopulateReactionDetails(postDTOs, cancellationToken);
+        return postDTOs;
+    }
+
+    private async Task PopulatePostContentDetails(List<PostDTO> postDTOs, CancellationToken cancellationToken)
+    {
         var postIds = postDTOs.Where(dto => dto.Id.HasValue).Select(dto => dto.Id!.Value).Distinct().ToList();
 
         if (postIds.Count == 0)
         {
-            return posts;
+            return;
         }
 
-        var userLikes = await _unitOfWork.UserLikeRepository.GetByPostIdsAsync(postIds);
-        var likesByPostId = userLikes.ToLookup(userLike => userLike.PostId);
-        var postIdsWithMedia = await _unitOfWork.PostImageRepository.GetPostIdsWithImagesAsync(postIds);
-        var commentCounts = await _unitOfWork.PostRepository.GetCommentCountsByParentPostIdsAsync(postIds);
-        var currentUserId = ClaimsPrincipal.Current is null
-            ? string.Empty
-            : _userManager.GetUserId(ClaimsPrincipal.Current) ?? string.Empty;
+        var postIdsWithMedia = await _unitOfWork.PostImageRepository.GetPostIdsWithImagesAsync(postIds, cancellationToken);
+        var commentCounts = await _unitOfWork.PostRepository.GetCommentCountsByParentPostIdsAsync(postIds, cancellationToken);
 
         foreach (var dto in postDTOs)
         {
-            posts.Add(PopulatePostDtoCore(dto, likesByPostId, postIdsWithMedia, commentCounts, currentUserId));
+            dto.LikeCount = null;
+            dto.DislikeCount = null;
+            dto.UserLikedPost = false;
+            dto.UserDislikedPost = false;
+            dto.CommentCount = dto.Id.HasValue ? commentCounts.GetValueOrDefault(dto.Id.Value) : 0;
+            dto.HasMediaAttached = dto.Id.HasValue && postIdsWithMedia.Contains(dto.Id.Value);
         }
-
-        return posts;
     }
 
-    /// <summary>
-    /// Populates PostDTO with currently logged in users like details (whether they liked the post & how many people like post in general)
-    /// Also sets a HasMediaAttached flag. This triggers dynamic media loading from JS
-    /// </summary>
-    /// <param name="dto">The postDTO to finish populating</param>
-    /// <returns>Fully populated postDTO</returns>
-    private PostDTO PopulatePostDtoCore(PostDTO dto,
-        ILookup<int, UserLikes> likesByPostId,
-        HashSet<int> postIdsWithMedia,
-        IReadOnlyDictionary<int, int> commentCounts,
-        string currentUserId)
+    private async Task PopulateReactionDetails(List<PostDTO> postDTOs, CancellationToken cancellationToken)
+    {
+        var postIds = postDTOs.Where(dto => dto.Id.HasValue).Select(dto => dto.Id!.Value).Distinct().ToList();
+
+        if (postIds.Count == 0)
+        {
+            return;
+        }
+
+        var userLikes = await _unitOfWork.UserLikeRepository.GetByPostIdsAsync(postIds, cancellationToken);
+        var likesByPostId = userLikes.ToLookup(userLike => userLike.PostId);
+        var currentUserId = GetCurrentUserId();
+
+        foreach (var dto in postDTOs)
+        {
+            ApplyReactionDetails(dto, likesByPostId, currentUserId);
+        }
+    }
+
+    private string GetCurrentUserId()
+    {
+        var principal = _httpContextAccessor.HttpContext?.User;
+        return principal is null ? string.Empty : _userManager.GetUserId(principal) ?? string.Empty;
+    }
+
+    private static void ApplyReactionDetails(PostDTO dto, ILookup<int, UserLikes> likesByPostId, string currentUserId)
     {
         if (!dto.Id.HasValue)
         {
-            return dto;
+            return;
         }
 
-        var postId = dto.Id.Value;
-        var likesForPost = likesByPostId[postId];
-
+        var likesForPost = likesByPostId[dto.Id.Value];
         dto.LikeCount = likesForPost.Count(userLike => !userLike.IsDislike);
         dto.DislikeCount = likesForPost.Count(userLike => userLike.IsDislike);
-        dto.CommentCount = commentCounts.GetValueOrDefault(postId);
         dto.UserLikedPost = !string.IsNullOrEmpty(currentUserId)
             && likesForPost.Any(userLike => !userLike.IsDislike && userLike.UserId == currentUserId);
         dto.UserDislikedPost = !string.IsNullOrEmpty(currentUserId)
             && likesForPost.Any(userLike => userLike.IsDislike && userLike.UserId == currentUserId);
-        dto.HasMediaAttached = postIdsWithMedia.Contains(postId);
-
-        return dto;
     }
 
-    public async Task<PostDTO> PopulatePostDto(PostDTO dto, List<UserLikes> userLikes)
+    private static List<PostDTO> ClonePostDTOs(IEnumerable<PostDTO> postDTOs)
+    {
+        return postDTOs.Select(dto => new PostDTO
+        {
+            Id = dto.Id,
+            Summary = dto.Summary,
+            CreationDate = dto.CreationDate,
+            UserId = dto.UserId,
+            User = dto.User,
+            ParentPostId = dto.ParentPostId,
+            ParentPost = dto.ParentPost,
+            LikeCount = dto.LikeCount,
+            DislikeCount = dto.DislikeCount,
+            CommentCount = dto.CommentCount,
+            UserDislikedPost = dto.UserDislikedPost,
+            UserLikedPost = dto.UserLikedPost,
+            MediaFiles = dto.MediaFiles,
+            HasMediaAttached = dto.HasMediaAttached,
+            UUID = dto.UUID,
+            UserLastActiveTime = null
+        }).ToList();
+    }
+
+    public async Task<PostDTO> PopulatePostDto(PostDTO dto, List<UserLikes> userLikes, CancellationToken cancellationToken = default)
     {
         if (!dto.Id.HasValue)
         {
@@ -197,52 +232,19 @@ public class PostBuilder : IPostBuilder
         }
 
         var postId = dto.Id.Value;
-        var postIdsWithMedia = await _unitOfWork.PostImageRepository.GetPostIdsWithImagesAsync([postId]);
-        var commentCounts = await _unitOfWork.PostRepository.GetCommentCountsByParentPostIdsAsync([postId]);
-        var currentUserId = ClaimsPrincipal.Current is null
-            ? string.Empty
-            : _userManager.GetUserId(ClaimsPrincipal.Current) ?? string.Empty;
-
-        return PopulatePostDtoCore(dto, userLikes.ToLookup(userLike => userLike.PostId), postIdsWithMedia, commentCounts, currentUserId);
+        var postIdsWithMedia = await _unitOfWork.PostImageRepository.GetPostIdsWithImagesAsync([postId], cancellationToken);
+        var commentCounts = await _unitOfWork.PostRepository.GetCommentCountsByParentPostIdsAsync([postId], cancellationToken);
+        dto.CommentCount = commentCounts.GetValueOrDefault(postId);
+        dto.HasMediaAttached = postIdsWithMedia.Contains(postId);
+        ApplyReactionDetails(dto, userLikes.ToLookup(userLike => userLike.PostId), GetCurrentUserId());
+        return dto;
     }
-
-    /// <summary>
-    /// Checks whether the current user has liked the specified Post Id. 
-    /// </summary>
-    /// <param name="id">Post Id</param>
-    /// <returns>Returns boolean condition if user liked post id</returns>
-    private bool UserLikedPost(int? id, List<UserLikes> userLikes)
-    {
-        if (ClaimsPrincipal.Current != null)
-        {
-            return userLikes.Any(ul => ul.PostId == id && ul.IsDislike == false && ul.UserId == _userManager.GetUserId(ClaimsPrincipal.Current));
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Checks whether the current user has Disliked the specified Post Id. 
-    /// </summary>
-    /// <param name="id">Post Id</param>
-    /// <returns>Returns boolean condition if user Disliked post id</returns>
-    private bool UserDislikedPost(int? id, List<UserLikes> userLikes)
-    {
-        if (ClaimsPrincipal.Current != null)
-        {
-            return userLikes.Any(ul =>
-                ul.PostId == id && ul.IsDislike == true && ul.UserId == _userManager.GetUserId(ClaimsPrincipal.Current));
-        }
-
-        return false;
-    }
-
 
     /// <summary>
     /// Retrieves a page of parent posts from PostRepository after excluding session-hidden posts.
     /// </summary>
     /// <returns>IEnumerable of posts retrieved from DB.</returns>
-    private async Task<IEnumerable<Post>> RetrieveParentPostFromRepository(int pageNumber, int pageSize)
+    private async Task<IEnumerable<Post>> RetrieveParentPostFromRepository(int pageNumber, int pageSize, CancellationToken cancellationToken)
     {
         //Locate ALL hidden post for session Id
         var sessionId = _cookieMonster.TryRetrieveCookie(CookieKeys.Session);
@@ -251,11 +253,11 @@ public class PostBuilder : IPostBuilder
         if(sessionId != null)
         {
             var hiddenPostIds = (await _unitOfWork.HiddenPostRepository
-                .FindAsync(hp => hp.SessionId.Equals(sessionId)))
+                .FindAsync(hp => hp.SessionId.Equals(sessionId), cancellationToken))
                 .Select(c => c.PostId);
             hiddenPosts = [.. hiddenPostIds];
         }
 
-        return await _unitOfWork.PostRepository.GetParentPostsWithIncludesAsync(hiddenPosts, pageNumber, pageSize);
+        return await _unitOfWork.PostRepository.GetParentPostsWithIncludesAsync(hiddenPosts, pageNumber, pageSize, cancellationToken);
     }
 }
