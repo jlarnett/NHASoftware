@@ -55,6 +55,20 @@ body {
     background-color: var(--bs-body-bg);
 }
 
+body[data-bs-theme="dark"] [unique-image-section] .carousel-control-prev,
+body[data-bs-theme="dark"] [unique-image-section] .carousel-control-next {
+    filter: none;
+    opacity: 0.75;
+}
+
+body[data-bs-theme="dark"] [unique-image-section] .carousel-control-prev:hover,
+body[data-bs-theme="dark"] [unique-image-section] .carousel-control-prev:focus,
+body[data-bs-theme="dark"] [unique-image-section] .carousel-control-next:hover,
+body[data-bs-theme="dark"] [unique-image-section] .carousel-control-next:focus {
+    background-color: #495057 !important;
+    opacity: 0.9;
+}
+
 .site-navbar {
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);

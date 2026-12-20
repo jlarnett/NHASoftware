@@ -17,14 +17,14 @@
 @inject ITimeBender _TimeBender
 @inject IUnitOfWork _UnitOfWork
 @inject IAdMaximizerService AdMaximizerService
+@inject SidebarRankingsCache SidebarRankingsCache
 
 @{
     var randomGame = await _UnitOfWork.GamePageRepository.GetRandomEntityAsync();
 }
 
 @{
-    var topTenGames = await _UnitOfWork.GamePageRepository.GetAllAsync();
-    topTenGames = topTenGames.OrderByDescending(g => g.GameScore).Take(10).ToList();
+    var topTenGames = await SidebarRankingsCache.GetGamesAsync(Context.RequestAborted);
 }
 
 @{

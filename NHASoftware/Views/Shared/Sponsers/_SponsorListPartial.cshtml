@@ -6,6 +6,7 @@
 @using NHA.Website.Software.Views.Shared.MyLists
 @inject IAdMaximizerService AdMaximizerService
 @inject IUnitOfWork UnitOfWork
+@inject SidebarRankingsCache SidebarRankingsCache
 
 @{
     var randomAnime = await UnitOfWork.AnimePageRepository.GetRandomEntityAsync();
@@ -13,7 +14,7 @@
 
 @{
     var featuredAnime = (await UnitOfWork.AnimePageRepository.FindAsync(a => a.Featured)).FirstOrDefault();
-    var topTen = (await UnitOfWork.AnimePageRepository.GetAllAsync()).OrderByDescending(a => a.AnimeJikanScore).Take(10).ToList();
+    var topTen = await SidebarRankingsCache.GetAnimeAsync(Context.RequestAborted);
     var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
     var showListButtons = User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(userId);
     var savedAnimeIds = new HashSet<int>();

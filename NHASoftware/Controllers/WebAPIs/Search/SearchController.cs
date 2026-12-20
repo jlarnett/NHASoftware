@@ -33,6 +33,7 @@ namespace NHA.Website.Software.Controllers.WebAPIs.Search
         public async Task<ActionResult<SearchResponse>> Index(string? searchString)
         {
             if (string.IsNullOrEmpty(searchString)) return BadRequest();
+            if (searchString.Equals("bin")) return BadRequest();
 
             // Make the cache key unique per search
             var cacheKey = $"{CachingKeys.Searches}_{searchString.ToLower()}";

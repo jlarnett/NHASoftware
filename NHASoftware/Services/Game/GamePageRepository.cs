@@ -12,6 +12,15 @@ public class GamePageRepository : GenericRepository<GamePage>, IGamePageReposito
     }
     private List<int>? _cachedGameIds;
 
+    public async Task<List<GamePage>> GetTopTenAsync(CancellationToken cancellationToken = default)
+    {
+        return await _context.Set<GamePage>()
+            .AsNoTracking()
+            .OrderByDescending(game => game.GameScore)
+            .Take(10)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<GamePage?> GetRandomEntityAsync()
     {
         if (_context.GamePages == null)
