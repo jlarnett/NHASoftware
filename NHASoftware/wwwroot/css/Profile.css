@@ -409,6 +409,15 @@
     background: transparent;
 }
 
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor .note-editing-area .note-editable,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editable > p {
+    color: #fff;
+}
+
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor .note-placeholder {
+    color: rgba(255, 255, 255, 0.65);
+}
+
 .comment-composer .comment-send-btn {
     min-width: 8rem;
 }

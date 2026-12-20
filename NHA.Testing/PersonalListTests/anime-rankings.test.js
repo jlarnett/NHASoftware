@@ -78,6 +78,8 @@ test('ranking buttons survive load more, state changes, and pending re-renders',
     assert.equal(first.attrs['data-saved'], 'false');
     assert.match(elements.rankingGrid.html, /A &amp; &lt;B&gt;/);
     assert.match(elements.rankingGrid.html, /\/Anime\/AnimePageDetails\?id=1/);
+    assert.ok(elements.rankingGrid.html.indexOf('js-ranking-list-button') < elements.rankingGrid.html.indexOf('ranking-card__footer'));
+    assert.match(elements.rankingGrid.html, /bi-hand-thumbs-up-fill[\s\S]*bi-hand-thumbs-down-fill/);
 
     $(document).trigger('my-list:pending', ['Anime', '1', true]);
     elements.rankingLoadMoreButton.listeners.click();

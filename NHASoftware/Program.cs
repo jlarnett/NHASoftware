@@ -182,6 +182,7 @@ builder.Services.AddScoped<IActiveSessionTracker, ActiveSessionTracker>();
 builder.Services.AddScoped<IAnimeLeecher, AnimeLeecher>();
 builder.Services.AddScoped<IGameLeecher, GameLeecher>();
 builder.Services.AddScoped<IAdMaximizerService, AdMaximizerService>();
+builder.Services.AddScoped<SidebarRankingsCache>();
 
 
 //Cookie service

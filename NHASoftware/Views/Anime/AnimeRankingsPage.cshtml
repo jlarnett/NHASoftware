@@ -89,12 +89,12 @@
         return "bg-secondary-subtle text-secondary-emphasis";
     }
 
-    string BuildSearchData(AnimePage animePage)
+    string BuildSearchData(AnimePage animePage, string summary)
     {
         var searchParts = new[]
         {
             animePage.AnimeName,
-            StripHtml(animePage.AnimeSummary),
+            summary,
             animePage.AnimeGenres,
             animePage.Platforms,
             animePage.AnimeStatus
@@ -140,7 +140,8 @@
     var rankingClientItems = rankedAnime
         .Select(animePage =>
         {
-            var previewText = Truncate(StripHtml(animePage.AnimeSummary), 180);
+            var summary = StripHtml(animePage.AnimeSummary);
+            var previewText = Truncate(summary, 180);
             var statusLabel = string.IsNullOrWhiteSpace(animePage.AnimeStatus) ? "Status unknown" : animePage.AnimeStatus!;
 
             return new
@@ -148,7 +149,7 @@
                 id = animePage.Id,
                 title = animePage.AnimeName,
                 isSaved = savedAnimeIds.Contains(animePage.Id),
-                search = BuildSearchData(animePage),
+                search = BuildSearchData(animePage, summary),
                 status = statusLabel.ToLowerInvariant(),
                 statusLabel,
                 genres = ParseSegments(animePage.AnimeGenres).Take(3).ToArray(),
@@ -740,16 +741,14 @@
 
                                 ${genreMarkup}
 
+                                ${listButtonTemplate ? `<div class="mb-2 position-relative z-2"><div class="js-ranking-list-button" data-item-id="${escapeHtml(item.id)}"></div></div>` : ''}
                                 <div class="ranking-card__footer mt-auto pt-3 border-top border-secondary border-opacity-10">
                                     <div class="ranking-card__meta d-flex flex-wrap gap-3 small text-body-secondary">
                                         <span><i class="bi bi-hand-thumbs-up-fill text-success me-1 vote-icon"></i>${item.upvotes}</span>
                                         <span><i class="bi bi-hand-thumbs-down-fill text-danger me-1 vote-icon"></i>${item.downvotes}</span>
                                         ${platformMarkup}
                                     </div>
-                                    <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 position-relative z-2">
-                                        ${listButtonTemplate ? `<div class="js-ranking-list-button" data-item-id="${escapeHtml(item.id)}"></div>` : ''}
-                                        <a href="${buildDetailUrl(item.id)}" class="btn btn-sm btn-outline-primary interactable ranking-card__action">Open page</a>
-                                    </div>
+                                    <a href="${buildDetailUrl(item.id)}" class="btn btn-sm btn-outline-primary interactable ranking-card__action">Open page</a>
                                 </div>
                             </div>
                         </div>

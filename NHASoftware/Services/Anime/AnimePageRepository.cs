@@ -11,6 +11,15 @@ public class AnimePageRepository : GenericRepository<AnimePage>, IAnimePageRepos
     }
     private List<int>? _cachedIds;
 
+    public async Task<List<AnimePage>> GetTopTenAsync(CancellationToken cancellationToken = default)
+    {
+        return await _context.Set<AnimePage>()
+            .AsNoTracking()
+            .OrderByDescending(anime => anime.AnimeJikanScore)
+            .Take(10)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<AnimePage?> GetRandomEntityAsync()
     {
         if (_context.AnimePages == null)
