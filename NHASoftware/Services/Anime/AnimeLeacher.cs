@@ -16,6 +16,8 @@ namespace NHA.Website.Software.Services.Anime
             var currentAnimeEpisodes = (await unitOfWork.AnimeEpisodeRepository.GetAllAsync()).ToList();
             
             bool hasMore = true;
+            int consecutiveFailures = 0;
+            const int MaxConsecutiveFailures = 5;
             using var http = new HttpClient();
 
             while (hasMore)
@@ -29,10 +31,20 @@ namespace NHA.Website.Software.Services.Anime
                 }
                 catch (Exception e)
                 {
-                    logger.LogError(e, e.Message);
+                    consecutiveFailures++;
+                    logger.LogError(e, "Failed to load anime page {Page} (attempt {Attempt}/{Max})", _pageNumber, consecutiveFailures, MaxConsecutiveFailures);
+
+                    if (consecutiveFailures >= MaxConsecutiveFailures)
+                    {
+                        logger.LogError("Aborting anime import after {Max} consecutive failures", MaxConsecutiveFailures);
+                        break;
+                    }
+
+                    await Task.Delay(TimeSpan.FromSeconds(5 * consecutiveFailures));
                     continue;
                 }
 
+                consecutiveFailures = 0;
 
                 if (response?.data.Count > 0)
                 {
@@ -47,7 +59,7 @@ namespace NHA.Website.Software.Services.Anime
                         var englishName = CleanAnimeName(anime.title_english);
                         var japaneseName = CleanAnimeName(anime.title_japanese);
 
-                        var streamingUrl = $"https://api.jikan.moe/v4/anime/{anime.mal_id}/streaming";
+                        var streamingUrl = $"{baseUrl}/{anime.mal_id}/streaming";
                         StreamingResponse? streamingResponse = null;
 
                         try
@@ -94,7 +106,7 @@ namespace NHA.Website.Software.Services.Anime
                         }
                         else
                         {
-                            var episodeUrl = $"https://api.jikan.moe/v4/anime/{anime.mal_id}/episodes";
+                            var episodeUrl = $"{baseUrl}/{anime.mal_id}/episodes";
                             EpisodeResponse? episodeResponse = null;
 
                             try
@@ -267,8 +279,8 @@ namespace NHA.Website.Software.Services.Anime
             public string Title { get; set; } = "";
             public string TitleJapanese { get; set; } = "";
             public string TitleRomanji { get; set; } = "";
-            public DateTime Aired { get; set; }
-            public double Score { get; set; }
+            public DateTimeOffset? Aired { get; set; }
+            public double? Score { get; set; }
             public bool Filler { get; set; }
             public bool Recap { get; set; }
         }

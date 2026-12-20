@@ -11,7 +11,7 @@
 
 <!--Navigation Bar-->
 <nav class="navbar navbar-expand-sm border-bottom bg-body-tertiary box-shadow fixed-top p-0 site-navbar" aria-label="Main navigation">
-    <div class="container-fluid px-2 px-lg-3">
+    <div class="container-fluid px-2 px-lg-3 py-1">
 
         <button class="navbar-toggler btn-dark interactable mobile-nav-toggle border border-secondary-subtle shadow-sm" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent"
                 aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation" style="font-size:2rem; padding:1rem; min-width: 100px;">
@@ -39,13 +39,19 @@
                         </a>
                         <ul class="dropdown-menu dropdown-menu-dark text-center rounded-4 border-0 shadow-lg p-2" aria-labelledby="animeDropdown">
                             <li>
-                                <a class="dropdown-item d-flex align-items-center justify-content-center gap-2" asp-area="" asp-controller="Anime" asp-action="Index"><i class="bi bi-card-text"></i><span>Wiki</span></a>
+                                <a class="dropdown-item d-flex align-items-center justify-content-center gap-2 rounded-3" asp-area="" asp-controller="Anime" asp-action="Index"><i class="bi bi-card-text"></i><span>Wiki</span></a>
+                            </li>
+                            @if (SignInManager.IsSignedIn(User))
+                            {
+                                <li>
+                                    <a class="dropdown-item d-flex align-items-center justify-content-center gap-2 rounded-3" asp-area="" asp-controller="Anime" asp-action="MyAnimeList"><i class="bi bi-bookmark-heart"></i><span>My WatchList</span></a>
+                                </li>
+                            }
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center justify-content-center gap-2 rounded-3" asp-area="" asp-controller="Anime" asp-action="Roll"><i class="bi bi-shuffle"></i><span>Trailer Roll</span></a>
                             </li>
                             <li>
-                                <a class="dropdown-item d-flex align-items-center justify-content-center gap-2" asp-area="" asp-controller="Anime" asp-action="Roll"><i class="bi bi-shuffle"></i><span>Trailer Roll</span></a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item d-flex align-items-center justify-content-center gap-2" asp-area="" asp-controller="Anime" asp-action="Rankings"><i class="bi bi-bar-chart"></i><span>Rankings</span></a>
+                                <a class="dropdown-item d-flex align-items-center justify-content-center gap-2 rounded-3" asp-area="" asp-controller="Anime" asp-action="Rankings"><i class="bi bi-bar-chart"></i><span>Rankings</span></a>
                             </li>
                         </ul>
                     </li>
@@ -64,12 +70,18 @@
                         </a>
                         <ul class="dropdown-menu dropdown-menu-dark text-center rounded-4 border-0 shadow-lg p-2" aria-labelledby="gamesDropdown">
                             <li>
-                                <a class="dropdown-item d-flex align-items-center justify-content-center gap-2" asp-area="" asp-controller="Game" asp-action="Index"><i class="bi bi-card-text"></i><span>Wiki</span></a>
+                                <a class="dropdown-item d-flex align-items-center justify-content-center gap-2 rounded-3" asp-area="" asp-controller="Game" asp-action="Index"><i class="bi bi-card-text"></i><span>Wiki</span></a>
                             </li>
+                            @if (SignInManager.IsSignedIn(User))
+                            {
+                                <li>
+                                    <a class="dropdown-item d-flex align-items-center justify-content-center gap-2 rounded-3" asp-area="" asp-controller="Game" asp-action="MyGameList"><i class="bi bi-bookmark-heart"></i><span>My PlayList</span></a>
+                                </li>
+                            }
                             
                             <feature name="@FeatureFlags.OnlineGames">
                                 <li>
-                                    <a class="dropdown-item d-flex align-items-center justify-content-center gap-2" asp-area="" asp-controller="Game" asp-action="FreeToPlayGames"><i class="bi bi-card-text"></i><span>f2p</span></a>
+                                    <a class="dropdown-item d-flex align-items-center justify-content-center gap-2 rounded-3" asp-area="" asp-controller="Game" asp-action="FreeToPlayGames"><i class="bi bi-card-text"></i><span>f2p</span></a>
                                 </li>
                             </feature>
                         </ul>

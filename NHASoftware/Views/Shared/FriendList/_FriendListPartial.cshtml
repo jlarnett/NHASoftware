@@ -1,4 +1,5 @@
-﻿@using Microsoft.AspNetCore.Identity
+﻿@using System.Security.Claims
+@using Microsoft.AspNetCore.Identity
 @using NHA.Website.Software.Entities.Identity
 @using NHA.Website.Software.FeatureManagement
 @using NHA.Website.Software.Services.FriendSystem
@@ -7,6 +8,7 @@
 @using NHA.Website.Software.Services.RepositoryPatternFoundationals
 @using NHA.Website.Software.Services.Sponsors
 @using NHA.Website.Software.Views.Shared.Sponsers.ViewModel
+@using NHA.Website.Software.Views.Shared.MyLists
 
 @inject IFriendSystem _FriendSystem
 @inject SignInManager<ApplicationUser> _SignInManager
@@ -27,6 +29,21 @@
 
 @{
     var featuredGame = (await _UnitOfWork.GamePageRepository.FindAsync(a => a.Featured)).FirstOrDefault();
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var showListButtons = User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(userId);
+    var savedGameIds = new HashSet<int>();
+    if (showListButtons)
+    {
+        var gameIds = topTenGames.Select(game => game.Id).ToHashSet();
+        if (featuredGame is not null)
+            gameIds.Add(featuredGame.Id);
+
+        if (gameIds.Count > 0)
+        {
+            var savedGames = await _UnitOfWork.MyGameListRepository.FindWithoutTrackingAsync(item => item.OwnerId == userId && gameIds.Contains(item.GameId), Context.RequestAborted);
+            savedGameIds = savedGames.Select(item => item.GameId).ToHashSet();
+        }
+    }
 
     if (_SignInManager.IsSignedIn(User))
     {
@@ -209,6 +226,12 @@
         
                     <div class="row m-auto pt-1 pb-1 text-center">
                         <a asp-action="GamePage" class="h5 text-body text-decoration-none interactable fw-semibold" asp-controller="Game" asp-route-id="@featuredGame.Id">@featuredGame.Name</a>
+                        @if (showListButtons)
+                        {
+                            <div class="mb-2">
+                                <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(featuredGame.Id, MyListType.Game, savedGameIds.Contains(featuredGame.Id), featuredGame.Name))" />
+                            </div>
+                        }
                         <div class="">
                             <a class="row text-center m-auto rounded-2 interactable" asp-controller="Game" asp-action="GamePage" asp-route-id="@featuredGame.Id">
                                 <img src="@featuredGame.ImageUrl" title="@featuredGame.Name" class="rounded-3 p-0" alt="@featuredGame.Name's cover photo" />
@@ -276,6 +299,12 @@
                                     </div>
                                     <span class="bg-body-secondary fw-semibold text-body-emphasis border px-2 py-1 border-light-subtle rounded-pill position-relative flex-shrink-0 ms-1">@game.GameScore/5</span>
                                 </div>
+                                @if (showListButtons)
+                                {
+                                    <div class="mt-2 position-relative z-2">
+                                        <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(game.Id, MyListType.Game, savedGameIds.Contains(game.Id), game.Name))" />
+                                    </div>
+                                }
                             </li>
                         }
                     </ol>

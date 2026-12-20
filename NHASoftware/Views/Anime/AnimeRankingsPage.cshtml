@@ -1,8 +1,10 @@
 @using System.Globalization
+@using System.Security.Claims
 @using System.Text.RegularExpressions
 @using System.Text.Json
 @using NHA.Website.Software.Entities.Anime
 @using NHA.Website.Software.Services.RepositoryPatternFoundationals
+@using NHA.Website.Software.Views.Shared.MyLists
 @inject IUnitOfWork UnitOfWork
 
 @{
@@ -10,6 +12,15 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
 
     var anime = (await UnitOfWork.AnimePageRepository.FindWithoutTrackingAsync(static animePage => true)).ToList();
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var showListButtons = User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(userId);
+    var savedAnimeIds = new HashSet<int>();
+    if (showListButtons && anime.Count > 0)
+    {
+        var savedAnime = await UnitOfWork.MyAnimeListRepository.FindWithoutTrackingAsync(item => item.OwnerId == userId, Context.RequestAborted);
+        savedAnimeIds = savedAnime.Select(item => item.AnimeId).ToHashSet();
+    }
+
     static IEnumerable<string> ParseSegments(string? value)
     {
         return string.IsNullOrWhiteSpace(value)
@@ -136,6 +147,7 @@
             {
                 id = animePage.Id,
                 title = animePage.AnimeName,
+                isSaved = savedAnimeIds.Contains(animePage.Id),
                 search = BuildSearchData(animePage),
                 status = statusLabel.ToLowerInvariant(),
                 statusLabel,
@@ -447,6 +459,12 @@
                                         }
                                     </div>
                                 }
+                                @if (showListButtons)
+                                {
+                                    <div class="mb-2 position-relative z-2">
+                                        <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(animePage.Id, MyListType.Anime, savedAnimeIds.Contains(animePage.Id), animePage.AnimeName))" />
+                                    </div>
+                                }
                                 <a asp-action="AnimePageDetails" asp-controller="Anime" asp-route-id="@animePage.Id" class="btn btn-outline-primary interactable podium-card__action">View details</a>
                             </div>
 
@@ -535,6 +553,12 @@
             </div>
         </div>
 
+        @if (showListButtons)
+        {
+            <template id="rankingListButtonTemplate">
+                <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(0, MyListType.Anime, false))" />
+            </template>
+        }
         <div id="rankingGrid" class="rankings-grid" data-initial-render-count="@initialRenderCount"></div>
 
         <div id="rankingLoadMoreContainer" class="d-flex justify-content-center mt-3 d-none">
@@ -571,6 +595,17 @@
             }
 
             const rankingData = rankingDataElement ? JSON.parse(rankingDataElement.textContent || '[]') : [];
+            const listButtonTemplate = document.getElementById('rankingListButtonTemplate');
+            const rankingItemsById = new Map(rankingData.map(item => [String(item.id), item]));
+            $(document).on('my-list:state', function (event, type, id, isSaved) {
+                const item = type === 'Anime' ? rankingItemsById.get(id) : null;
+                if (item) item.isSaved = isSaved;
+            });
+            $(document).on('my-list:pending', function (event, type, id, pending) {
+                const item = type === 'Anime' ? rankingItemsById.get(id) : null;
+                if (item) item.listPending = pending;
+            });
+
             const detailBaseUrl = rankingDetailBaseUrlElement ? JSON.parse(rankingDetailBaseUrlElement.textContent || '"/Anime/AnimePageDetails"') : '/Anime/AnimePageDetails';
             const genreBaseUrl = rankingGenreBaseUrlElement ? JSON.parse(rankingGenreBaseUrlElement.textContent || '"/Anime/GenreIndex"') : '/Anime/GenreIndex';
             const searchInput = document.getElementById('animeRankingSearch');
@@ -711,7 +746,10 @@
                                         <span><i class="bi bi-hand-thumbs-down-fill text-danger me-1 vote-icon"></i>${item.downvotes}</span>
                                         ${platformMarkup}
                                     </div>
-                                    <a href="${buildDetailUrl(item.id)}" class="btn btn-sm btn-outline-primary interactable ranking-card__action">Open page</a>
+                                    <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 position-relative z-2">
+                                        ${listButtonTemplate ? `<div class="js-ranking-list-button" data-item-id="${escapeHtml(item.id)}"></div>` : ''}
+                                        <a href="${buildDetailUrl(item.id)}" class="btn btn-sm btn-outline-primary interactable ranking-card__action">Open page</a>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -803,6 +841,21 @@
                 const renderedItems = visibleItems.slice(0, renderLimit);
 
                 container.innerHTML = renderedItems.map((item, index) => renderCard(item, index)).join('');
+                if (listButtonTemplate) {
+                    container.querySelectorAll('.js-ranking-list-button').forEach(placeholder => {
+                        const item = rankingItemsById.get(placeholder.dataset.itemId);
+                        const toggle = listButtonTemplate.content.firstElementChild.cloneNode(true);
+                        const element = $(toggle);
+                        const description = item.title ? `Anime: ${item.title}` : 'Anime';
+                        element.attr('data-item-id', String(item.id));
+                        element.attr('data-item-name', item.title || '');
+                        element.attr('data-add-label', `${element.attr('data-add-text')} (${description})`);
+                        element.attr('data-remove-label', `${element.attr('data-remove-text')} (${description})`);
+                        setMyListToggleState(element, item.isSaved);
+                        element.find('.my-list-toggle-button').prop('disabled', Boolean(item.listPending));
+                        placeholder.append(toggle);
+                    });
+                }
 
                 if (resultsText) {
                     if (visibleItems.length) {

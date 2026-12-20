@@ -5,19 +5,13 @@
 }
 
 <head>
-    <link rel="stylesheet" href="~/css/AnimePages.css">
+    <link rel="stylesheet" href="~/css/AnimePages.css" asp-append-version="true">
 </head>
 
-@{
-    var genreGameCounter = @Model.GameList.Count;
-}
+<h1>@Model.Genre <em class="h3 text-primary">(@Model.GameList.Count)</em></h1>
 
-<h1>@Model.Genre <em class="h3 text-primary">(@genreGameCounter)</em></h1>
+<partial name="_GamePreviewList" model="@Model.GameList" />
 
-@{
-    foreach (var game in Model.GameList)
-    {
-        <a asp-action="GamePage" asp-route-id="@game.Id" asp-controller="Game" class="link-primary animepage-links">@game.Name</a>
-        <br/>
-    }
+@section Scripts {
+    <script src="~/Scripts/Shared/GenrePreview.js" asp-append-version="true"></script>
 }

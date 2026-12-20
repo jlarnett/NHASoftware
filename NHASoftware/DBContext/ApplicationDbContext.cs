@@ -11,19 +11,17 @@ using NHA.Website.Software.Entities.Session;
 using NHA.Website.Software.Entities.Sponsors;
 
 namespace NHA.Website.Software.DBContext;
-public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
+public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+    : IdentityDbContext<ApplicationUser>(options)
 {
-    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
-    {
-
-    }
-
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.Entity<Post>().HasMany(p => p.Comments).WithOne(p => p.ParentPost).HasForeignKey(p => p.ParentPostId);
         builder.Entity<Post>().HasMany(p => p.PostImages).WithOne(p => p.Post).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<PostImage>().Property(p => p.MediaPath).HasMaxLength(260);
+        builder.Entity<MyAnimeList>().HasIndex(item => new { item.OwnerId, item.AnimeId }).IsUnique();
+        builder.Entity<MyGameList>().HasIndex(item => new { item.OwnerId, item.GameId }).IsUnique();
     }
 
     public DbSet<ForumSection>? ForumSections { get; set; }
@@ -44,6 +42,6 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<GamePage>? GamePages { get; set; }
     public DbSet <HiddenPost> HiddenPosts { get; set; }
     public DbSet<ReportedPost> ReportedPosts { get; set; }
-
-
+    public DbSet<MyAnimeList> MyAnimeLists { get; set; }
+    public DbSet<MyGameList> MyGameLists { get; set; }
 }

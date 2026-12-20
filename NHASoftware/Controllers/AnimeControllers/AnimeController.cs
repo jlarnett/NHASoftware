@@ -1,5 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.FeatureManagement.Mvc;
 using Microsoft.IdentityModel.Tokens;
@@ -55,6 +57,18 @@ public class AnimeController : Controller
     public IActionResult Rankings()
     {
         return View("AnimeRankingsPage");
+    }
+
+    [Authorize]
+    [HttpGet]
+    public async Task<IActionResult> MyAnimeList(CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+            return Unauthorized();
+
+        var anime = await _unitOfWork.MyAnimeListRepository.GetAnimeForUserAsync(userId, cancellationToken);
+        return View(anime);
     }
 
     public async Task<IActionResult> Roll(int pageNumber)
@@ -367,5 +381,78 @@ public class AnimeController : Controller
 
         animePage.AnimeSummary = _htmlCleaner.Clean(animePage.AnimeSummary);
         return View("AnimePageDetails", animePage);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetMyAnimeList(string userId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+            return BadRequest("A user ID is required.");
+
+        var animeList = await _context.MyAnimeLists
+            .AsNoTracking()
+            .Where(item => item.OwnerId == userId)
+            .Select(item => new { item.Id, item.AnimeId, item.Anime })
+            .ToListAsync(cancellationToken);
+
+        return Ok(animeList);
+    }
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddToMyAnimeList(int animeId, CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+            return Unauthorized();
+
+        if (animeId <= 0)
+            return BadRequest("A valid anime ID is required.");
+
+        if (await _unitOfWork.AnimePageRepository.GetByIdAsync(animeId, cancellationToken) == null)
+            return NotFound();
+
+        if (await _unitOfWork.MyAnimeListRepository.CountAsync(item => item.OwnerId == userId && item.AnimeId == animeId, cancellationToken) > 0)
+            return Conflict(new { message = "This anime is already in your list." });
+
+        var item = new MyAnimeList { OwnerId = userId, AnimeId = animeId };
+        await _unitOfWork.MyAnimeListRepository.AddAsync(item, cancellationToken);
+        if (await _unitOfWork.CompleteAsync(cancellationToken) <= 0)
+        {
+            if (await _unitOfWork.MyAnimeListRepository.CountAsync(entry => entry.OwnerId == userId && entry.AnimeId == animeId, cancellationToken) > 0)
+                return Conflict(new { message = "This anime is already in your list." });
+
+            _logger.LogError("Failed to add anime {AnimeId} to the user's anime list.", animeId);
+            return StatusCode(StatusCodes.Status500InternalServerError, "Failed to save the anime list entry.");
+        }
+
+        return Ok(new { item.Id, item.AnimeId });
+    }
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveFromMyAnimeList(int animeId, CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+            return Unauthorized();
+
+        if (animeId <= 0)
+            return BadRequest("A valid anime ID is required.");
+
+        var items = (await _unitOfWork.MyAnimeListRepository.FindAsync(item => item.OwnerId == userId && item.AnimeId == animeId, cancellationToken)).ToList();
+        if (items.Count == 0)
+            return Ok(new { removed = true });
+
+        _unitOfWork.MyAnimeListRepository.RemoveRange(items);
+        if (await _unitOfWork.CompleteAsync(cancellationToken) <= 0)
+        {
+            _logger.LogError("Failed to remove anime {AnimeId} from the user's anime list.", animeId);
+            return StatusCode(StatusCodes.Status500InternalServerError, "Failed to remove the anime list entry.");
+        }
+
+        return Ok(new { removed = true });
     }
 }

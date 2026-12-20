@@ -52,10 +52,26 @@
                     ContentFeedUtility.RemovePostFromContentFeedUI(postId, true);
                 }  
 
-                SystemNotification.createNotification("Post was successfully hidden");
+                SystemNotification.createNotification("You won’t see this post anymore");
             }
         }).catch(function (response) {
             console.log("Failed to send hide post request to Server.");
+        });
+    });
+
+    $('#ContentFeed').on('click', '.unhide-post-link', function (e) {
+
+        var EventBtn = $(e.target);
+        var postId = EventBtn.attr("post-id");
+        var isComment = EventBtn.attr("is-comment");
+
+        ContentFeedAjaxCalls.UnhidePostFromProfile(postId).then(function (data) {
+            if (data.success === true) {
+                ContentFeedUtility.UnhidePostFromContentFeedUI(postId);
+                SystemNotification.createNotification("You’ve restored this post");
+            }
+        }).catch(function (response) {
+            console.log("Failed to send unhide post request to Server.");
         });
     });
 
@@ -111,21 +127,7 @@
         }
     });
 
-    $('#ContentFeed').on('click', '.unhide-post-link', function (e) {
 
-        var EventBtn = $(e.target);
-        var postId = EventBtn.attr("post-id");
-        var isComment = EventBtn.attr("is-comment");
-
-        ContentFeedAjaxCalls.UnhidePostFromProfile(postId).then(function (data) {
-            if (data.success === true) {
-                ContentFeedUtility.UnhidePostFromContentFeedUI(postId);
-                SystemNotification.createNotification("Post was successfully unhidden");
-            }
-        }).catch(function (response) {
-            console.log("Failed to send unhide post request to Server.");
-        });
-    });
 
     $('#ContentFeed').on('click', '.report-post-link' ,function (e) {
 

@@ -165,6 +165,7 @@ public class PostsController : ControllerBase
             }
         }
 
+        _cacheLoadingManager.IncrementCacheChangeCounter(CachingKeys.Posts);
         return NoContent();
     }
 
@@ -380,7 +381,6 @@ public class PostsController : ControllerBase
                 PostId = id.Value
             }, cancellationToken);
             var result = await _unitOfWork.CompleteAsync(cancellationToken);
-            _cacheLoadingManager.IncrementCacheChangeCounter(CachingKeys.Posts);
             return result > 0 ? Ok(new { success = true, message = "Post was successfully hidden" }) : BadRequest(new { success = false, message = "Failed to add hidden post record to DB." });
         }
         else
@@ -415,7 +415,6 @@ public class PostsController : ControllerBase
             }
 
             var result = await _unitOfWork.CompleteAsync(cancellationToken);
-            _cacheLoadingManager.IncrementCacheChangeCounter(CachingKeys.Posts);
             return result > 0 ? Ok(new { success = true, message = "Post was successfully unhidden" }) : BadRequest(new { success = false, message = "Failed to remove hidden post record from DB." });
         }
         else
@@ -442,6 +441,11 @@ public class PostsController : ControllerBase
         post.IsDeletedFlag = false;
         _unitOfWork.PostRepository.Update(post);
         var result = await _unitOfWork.CompleteAsync(cancellationToken);
+
+        if (result > 0)
+        {
+            _cacheLoadingManager.IncrementCacheChangeCounter(CachingKeys.Posts);
+        }
 
         return result > 0 ? Ok(new { success = true }) : BadRequest(new { success = false });
     }

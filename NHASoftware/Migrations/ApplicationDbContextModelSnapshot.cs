@@ -267,6 +267,31 @@ namespace NHA.Website.Software.Migrations
                     b.ToTable("AnimePages");
                 });
 
+            modelBuilder.Entity("NHA.Website.Software.Entities.Anime.MyAnimeList", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AnimeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnimeId");
+
+                    b.HasIndex("OwnerId", "AnimeId")
+                        .IsUnique();
+
+                    b.ToTable("MyAnimeLists");
+                });
+
             modelBuilder.Entity("NHA.Website.Software.Entities.ChatSystem.ChatMessage", b =>
                 {
                     b.Property<int>("Id")
@@ -549,6 +574,31 @@ namespace NHA.Website.Software.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("GamePages");
+                });
+
+            modelBuilder.Entity("NHA.Website.Software.Entities.Game.MyGameList", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("GameId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GameId");
+
+                    b.HasIndex("OwnerId", "GameId")
+                        .IsUnique();
+
+                    b.ToTable("MyGameLists");
                 });
 
             modelBuilder.Entity("NHA.Website.Software.Entities.Identity.ApplicationUser", b =>
@@ -918,6 +968,25 @@ namespace NHA.Website.Software.Migrations
                     b.Navigation("AnimePage");
                 });
 
+            modelBuilder.Entity("NHA.Website.Software.Entities.Anime.MyAnimeList", b =>
+                {
+                    b.HasOne("NHA.Website.Software.Entities.Anime.AnimePage", "Anime")
+                        .WithMany()
+                        .HasForeignKey("AnimeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NHA.Website.Software.Entities.Identity.ApplicationUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Anime");
+
+                    b.Navigation("Owner");
+                });
+
             modelBuilder.Entity("NHA.Website.Software.Entities.ChatSystem.ChatMessage", b =>
                 {
                     b.HasOne("NHA.Website.Software.Entities.Identity.ApplicationUser", "RecipientUser")
@@ -1020,6 +1089,25 @@ namespace NHA.Website.Software.Migrations
                     b.Navigation("FriendOne");
 
                     b.Navigation("FriendTwo");
+                });
+
+            modelBuilder.Entity("NHA.Website.Software.Entities.Game.MyGameList", b =>
+                {
+                    b.HasOne("NHA.Website.Software.Entities.Game.GamePage", "Game")
+                        .WithMany()
+                        .HasForeignKey("GameId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NHA.Website.Software.Entities.Identity.ApplicationUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Game");
+
+                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("NHA.Website.Software.Entities.Session.SessionHistoryEvent", b =>

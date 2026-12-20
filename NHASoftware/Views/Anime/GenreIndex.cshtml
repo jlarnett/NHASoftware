@@ -1,4 +1,5 @@
 ﻿@using NHA.Website.Software.Views.Anime.Vms
+@using NHA.Website.Software.Views.Shared
 @model GenreIndexViewModel
 @{
     ViewData["Title"] = "Anime";
@@ -6,19 +7,13 @@
 }
 
 <head>
-    <link rel="stylesheet" href="~/css/AnimePages.css">
+    <link rel="stylesheet" href="~/css/AnimePages.css" asp-append-version="true">
 </head>
 
-@{
-    var genreAnimeCounter = @Model.AnimeList.Count;
-}
+<h1>@Model.Genre <em class="h3 text-primary">(@Model.AnimeList.Count)</em></h1>
 
-<h1>@Model.Genre <em class="h3 text-primary">(@genreAnimeCounter)</em></h1>
+<partial name="_AnimePreviewList" model="@(new AnimePreviewListVm(Model.AnimeList))" />
 
-@{
-    foreach (var anime in Model.AnimeList)
-    {
-        <a asp-action="AnimePage" asp-route-id="@anime.Id" asp-controller="Anime" class="link-primary animepage-links">@anime.AnimeName</a>
-        <br/>
-    }
+@section Scripts {
+    <script src="~/Scripts/Shared/GenrePreview.js" asp-append-version="true"></script>
 }

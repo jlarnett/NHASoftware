@@ -13,6 +13,7 @@ namespace NHA.Website.Software.Services.Social.PostBuilderService;
 
 public class PostBuilder : IPostBuilder
 {
+    private static readonly SemaphoreSlim[] PageCacheLocks = Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
     private readonly ICacheLoadingManager _cacheLoadingManager;
     private readonly IMemoryCache _memoryCache;
     private readonly IUnitOfWork _unitOfWork;
@@ -47,20 +48,41 @@ public class PostBuilder : IPostBuilder
         if (pageNumber < 1) pageNumber = 1;
         if (pageSize < 1) pageSize = 10;
 
-        var shouldReloadCache = _cacheLoadingManager.ShouldCacheReload(CachingKeys.Posts);
         var sessionId = _cookieMonster.TryRetrieveCookie(CookieKeys.Session);
-        var cacheKey = $"{CachingKeys.PopulatedPostDTOs}_{sessionId}_{pageNumber}_{pageSize}";
+        var hiddenPostIds = (await _unitOfWork.HiddenPostRepository.FindAsync(hp => hp.SessionId.Equals(sessionId), cancellationToken))
+            .Select(post => post.PostId).ToHashSet();
+        var version = _cacheLoadingManager.GetCacheVersion(CachingKeys.Posts);
+        var visiblePosts = new List<PostDTO>();
 
-        if (!_memoryCache.TryGetValue(cacheKey, out List<PostDTO>? populatedPostDTOs) || shouldReloadCache)
+        if (hiddenPostIds.Count == 0)
         {
-            populatedPostDTOs = await GeneratePostDTOList(await RetrieveParentPostFromRepository(pageNumber, pageSize, cancellationToken), cancellationToken);
-            var cacheEntryOptions = new MemoryCacheEntryOptions()
-                .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
+            visiblePosts = await GetSharedPostPage(pageNumber, pageSize, version, cancellationToken);
+        }
+        else
+        {
+            long remainingToSkip = ((long)pageNumber - 1) * pageSize;
+            for (var sharedPage = 1; ; sharedPage++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var posts = await GetSharedPostPage(sharedPage, pageSize, version, cancellationToken);
+                foreach (var post in posts)
+                {
+                    if (post.Id.HasValue && hiddenPostIds.Contains(post.Id.Value)) continue;
+                    if (remainingToSkip > 0)
+                    {
+                        remainingToSkip--;
+                        continue;
+                    }
 
-            _memoryCache.Set(cacheKey, populatedPostDTOs, cacheEntryOptions);
+                    visiblePosts.Add(post);
+                    if (visiblePosts.Count == pageSize) break;
+                }
+
+                if (visiblePosts.Count == pageSize || posts.Count < pageSize) break;
+            }
         }
 
-        var responsePostDTOs = ClonePostDTOs(populatedPostDTOs!);
+        var responsePostDTOs = ClonePostDTOs(visiblePosts);
         await PopulateReactionDetails(responsePostDTOs, cancellationToken);
         return responsePostDTOs;
     }
@@ -240,24 +262,27 @@ public class PostBuilder : IPostBuilder
         return dto;
     }
 
-    /// <summary>
-    /// Retrieves a page of parent posts from PostRepository after excluding session-hidden posts.
-    /// </summary>
-    /// <returns>IEnumerable of posts retrieved from DB.</returns>
-    private async Task<IEnumerable<Post>> RetrieveParentPostFromRepository(int pageNumber, int pageSize, CancellationToken cancellationToken)
+    private async Task<List<PostDTO>> GetSharedPostPage(int pageNumber, int pageSize, long version, CancellationToken cancellationToken)
     {
-        //Locate ALL hidden post for session Id
-        var sessionId = _cookieMonster.TryRetrieveCookie(CookieKeys.Session);
-        HashSet<int> hiddenPosts = [];
-        
-        if(sessionId != null)
-        {
-            var hiddenPostIds = (await _unitOfWork.HiddenPostRepository
-                .FindAsync(hp => hp.SessionId.Equals(sessionId), cancellationToken))
-                .Select(c => c.PostId);
-            hiddenPosts = [.. hiddenPostIds];
-        }
+        var cacheKey = $"{CachingKeys.PopulatedPostDTOs}_{version}_{pageNumber}_{pageSize}";
+        if (_memoryCache.TryGetValue(cacheKey, out List<PostDTO>? posts)) return posts!;
 
-        return await _unitOfWork.PostRepository.GetParentPostsWithIncludesAsync(hiddenPosts, pageNumber, pageSize, cancellationToken);
+        var cacheLock = PageCacheLocks[(cacheKey.GetHashCode() & int.MaxValue) % PageCacheLocks.Length];
+        await cacheLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (!_memoryCache.TryGetValue(cacheKey, out posts))
+            {
+                var source = await _unitOfWork.PostRepository.GetParentPostsWithIncludesAsync([], pageNumber, pageSize, cancellationToken);
+                posts = await GeneratePostDTOList(source, cancellationToken);
+                _memoryCache.Set(cacheKey, posts, TimeSpan.FromMinutes(30));
+            }
+
+            return posts!;
+        }
+        finally
+        {
+            cacheLock.Release();
+        }
     }
 }
