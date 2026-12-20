@@ -140,7 +140,10 @@
                     <th scope="col" class="text-center align-middle">Title</th>
                     <th scope="col" class="text-center align-middle">Summary</th>
                     <th scope="col" class="text-center align-middle">Filler</th>
-                    <th scope="col" class="text-center align-middle"></th>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <th scope="col" class="text-center align-middle"></th>
+                    }
                 </tr>
                 </thead>
                 <tbody class="align-middle">
@@ -163,12 +166,15 @@
                                 }
                             }
                         </td>
-                        <td class="text-center align-middle">
-                            <div class="d-grid gap-2">
-                                <a class="btn btn-dark interactable w-100" asp-controller="Anime" asp-action="ModifyEpisode" asp-route-animeEpisodeId="@episode.Id">Modify</a>
-                                <a class="btn btn-primary interactable w-100" asp-controller="Anime" asp-action="DeleteEpisode" asp-route-id="@episode.Id">Remove</a>
-                            </div>
-                        </td>
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <td class="text-center align-middle">
+                                <div class="d-grid gap-2">
+                                    <a class="btn btn-dark interactable w-100" asp-controller="Anime" asp-action="ModifyEpisode" asp-route-animeEpisodeId="@episode.Id">Modify</a>
+                                    <a class="btn btn-primary interactable w-100" asp-controller="Anime" asp-action="DeleteEpisode" asp-route-id="@episode.Id">Remove</a>
+                                </div>
+                            </td>
+                        }
                     </tr>
                 }
                 </tbody>

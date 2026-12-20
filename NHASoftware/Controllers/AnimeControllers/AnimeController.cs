@@ -261,6 +261,7 @@ public class AnimeController : Controller
         return View("AnimeEpisodeEdit", episode);
     }
 
+    [Authorize]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ModifyEpisode(int id, [Bind("Id,EpisodeNumber,EpisodeName,EpisodeSummary,EpisodeContainsFiller,AnimePageId")] AnimeEpisode animeEpisode)
@@ -291,6 +292,7 @@ public class AnimeController : Controller
     /// </summary>
     /// <param name="id">ID of the episode you want deleted. </param>
     /// <returns></returns>
+    [Authorize]
     public async Task<IActionResult> DeleteEpisode(int? id)
     {
         if (id == null)
@@ -309,6 +311,7 @@ public class AnimeController : Controller
         return View("AnimeEpisodeDelete", episode);
     }
 
+    [Authorize]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteEpisodeConfirmed(int id)
