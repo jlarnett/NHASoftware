@@ -314,6 +314,14 @@ body[data-bs-theme="dark"] .note-editor.note-frame .note-placeholder {
     font-size: 1rem;
 }
 
+.post-summary p {
+    margin-bottom: 0.0rem;
+}
+
+.note-editing-area p {
+    margin-bottom: 0.0rem
+}
+
 .post-summary > :last-child {
     margin-bottom: 0;
 }

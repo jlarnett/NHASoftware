@@ -278,6 +278,14 @@
     row-gap: 1rem;
 }
 
+.post-summary p {
+    margin-bottom: 0.0rem;
+}
+
+.note-editing-area p {
+    margin-bottom: 0.0rem
+}
+
 .comment-thread-list {
     margin-top: 1rem;
 }

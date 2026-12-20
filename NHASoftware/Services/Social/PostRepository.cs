@@ -38,6 +38,7 @@ public class PostRepository : GenericRepository<Post>, IPostRepository
 
         return await query
             .OrderByDescending(p => p.CreationDate)
+            .ThenByDescending(p => p.Id)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .AsNoTracking()

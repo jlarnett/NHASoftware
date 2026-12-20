@@ -1,6 +1,7 @@
 ﻿@using Microsoft.IdentityModel.Tokens
 @using NHA.Website.Software.Services.RepositoryPatternFoundationals
 @using NHA.Website.Software.Views.Shared.Sponsers.ViewModel
+@using NHA.Website.Software.Views.Shared.MyLists
 @model NHA.Website.Software.Entities.Anime.AnimePage
 @inject IUnitOfWork UnitOfWork;
 
@@ -13,7 +14,8 @@
     var randomAnime = await UnitOfWork.AnimePageRepository.GetRandomEntityAsync();
 }
 <div>
-    <h2>@Model.AnimeName</h2>
+    <h4 class="mt-2">@Model.AnimeName • <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(Model.Id, MyListType.Anime, ItemName: Model.AnimeName))" /></h4>
+
     <hr />
 
 

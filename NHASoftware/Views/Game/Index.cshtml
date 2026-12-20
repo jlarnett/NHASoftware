@@ -7,83 +7,96 @@
 @{
     ViewData["Title"] = "Games";
     Layout = "~/Views/Shared/_Layout.cshtml";
-}
 
-<head>
-    <link rel="stylesheet" href="css/AnimePages.css">
-</head>
-
-@{
     HashSet<string> allGenres = [];
-    var gamePageCount = 0;
     HashSet<string> allPlatforms = [];
+    var games = Model.GameList.ToList();
 
-    foreach (var game in Model.GameList)
+    foreach (var game in games)
     {
         if (game.Genres is not null)
         {
-            var genres = game.Genres.Split(';');
-            allGenres.AddRange(genres);
+            allGenres.AddRange(game.Genres.Split(';'));
         }
 
         if (game.Platforms is not null)
         {
-            var platform = game.Platforms.Split(';');
-            allPlatforms.AddRange(platform);
+            allPlatforms.AddRange(game.Platforms.Split(';'));
         }
-
-        gamePageCount++;
     }
 
+    allGenres.RemoveWhere(string.IsNullOrEmpty);
+    allPlatforms.RemoveWhere(string.IsNullOrEmpty);
     var randomGame = await unitOfWork.GamePageRepository.GetRandomEntityAsync();
+    var sortedGenres = allGenres.Order();
+    var sortedPlatforms = allPlatforms.Order();
+    string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    int letterCounter = 0;
 }
 
-<div>
-    <h2>Alphabetical Game Index <em class=" h3 text-primary">(@gamePageCount)</em></h2>
-    
-    <a asp-action="CreateAnimePage" asp-controller="Anime" class="interactable">Create Game Entry</a> | 
-    @{
-        if (randomGame != null)
-        {
-            <a asp-action="GamePage" asp-route-id="@randomGame!.Id" asp-controller="Game" class="interactable">Next &#x2794;</a>
-        }
-    }
-    <p>Select one of the letters to be view all games beginning with that letter. The games will be listed in alphabetical order. </p>
-    
-    @{
-        string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        int letterCounter = 0;
+<head>
+    <link rel="stylesheet" href="~/css/AnimePages.css" asp-append-version="true">
+</head>
 
-        foreach (var letter in alphabet)
-        {
-            <a asp-action="LetterDetail" asp-controller="Game" asp-route-id="@letterCounter" class="link-primary index-letters interactable">@letter</a>
-            letterCounter++;
-        }
-        <hr/>
+<div class="anime-index-page">
+    <div class="anime-index-panel rounded-4 border border-light-subtle bg-body-tertiary shadow-sm p-4 p-lg-5">
+        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+            <div>
+                <h2 class="mb-2">Game Wiki <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis">@games.Count</span></h2>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-action="CreateAnimePage" asp-controller="Anime" class="btn btn-outline-primary rounded-pill interactable d-inline-flex align-items-center gap-2"><i class="bi bi-plus-circle"></i><span>Create Game Entry</span></a>
+                @if (randomGame != null)
+                {
+                    <a asp-action="GamePage" asp-route-id="@randomGame.Id" asp-controller="Game" class="btn btn-outline-secondary rounded-pill interactable d-inline-flex align-items-center gap-2"><i class="bi bi-shuffle"></i><span>Random Pick</span></a>
+                }
+            </div>
+        </div>
 
-        <h2 class="mt-4">Genres <em class=" h3 text-primary">(@allGenres.Count)</em></h2>
-        var sorted = allGenres.Order();
+        <section class="anime-index-section">
+            <hr />
+            <h2 class="mt-4">Genres <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis">@allGenres.Count</span></h2>
+            <div class="anime-index-links d-flex flex-wrap gap-2 mt-3">
+                @foreach (var genre in sortedGenres)
+                {
+                    if (genre.IsNullOrEmpty()) continue;
+                    var count = games.Count(game => game.Genres != null && game.Genres.Contains(genre));
+                    <a asp-action="GenreIndex" asp-controller="Game" asp-route-genre="@genre" title="Contains - @count games" class="btn btn-outline-primary rounded-pill index-letters interactable">@genre</a>
+                }
+            </div>
+        </section>
 
-        foreach (var genre in sorted)
-        {
-            if (genre.IsNullOrEmpty()) continue;
-            <a asp-controller="Game" asp-action="GenreIndex" asp-route-genre="@genre" class="link-primary index-letters fs-3 interactable">@genre</a>
-        }
+        <hr />
+        <section class="anime-index-section">
+            <h2 class="mt-4">Console Platforms <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis">@allPlatforms.Count</span></h2>
+            <div class="anime-index-links d-flex flex-wrap gap-2 mt-3">
+                @foreach (var platform in sortedPlatforms)
+                {
+                    if (platform.IsNullOrEmpty()) continue;
+                    var count = games.Count(game => game.Platforms != null && game.Platforms.Contains(platform));
+                    <a asp-action="PlatformIndex" asp-controller="Game" asp-route-platform="@platform" title="Contains - @count games" class="btn btn-outline-primary rounded-pill index-letters interactable">@platform</a>
+                }
+            </div>
+        </section>
 
-        <hr/>
+        <hr />
+        <section class="anime-index-section">
+            <h2 class="mt-4">Alphabetical</h2>
+            <div class="anime-index-links d-flex flex-wrap gap-2 mt-3">
+                @foreach (var letter in alphabet)
+                {
+                    var count = games.Count(game => game.Name.StartsWith(letter));
+                    <a asp-action="LetterDetail" asp-controller="Game" asp-route-id="@letterCounter" title="Contains - @count games" class="btn btn-outline-secondary rounded-pill index-letters interactable">@letter</a>
+                    letterCounter++;
+                }
+            </div>
+        </section>
 
-        <h2 class="mt-4">Console Platforms <em class=" h3 text-primary">(@allPlatforms.Count)</em></h2>
-        var sortedPlatforms = allPlatforms.Order();
-
-        foreach (var platform in sortedPlatforms)
-        {
-            if (platform.IsNullOrEmpty()) continue;
-            <a asp-action="PlatformIndex" asp-controller="Game" asp-route-platform="@platform" class="link-primary index-letters fs-3 interactable">@platform</a>
-        }
-
-        <hr/>
-
-        <h2 class="mt-4">Rankings<em class=" h3 text-primary"></em></h2>
-        <a asp-action="Rankings" asp-controller="Game" asp-route-platform="" class="link-primary index-letters fs-3 interactable">All-Time</a>
-    }
+        <section class="anime-index-section">
+            <h2 class="mt-4">Rankings</h2>
+            <div class="anime-index-links d-flex flex-wrap gap-2 mt-3">
+                <a asp-action="Rankings" asp-controller="Game" asp-route-platform="" class="btn btn-outline-primary rounded-pill index-letters interactable">All-Time</a>
+            </div>
+        </section>
+    </div>
 </div>

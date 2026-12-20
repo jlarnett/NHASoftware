@@ -22,4 +22,6 @@ public interface ICacheLoadingManager
     /// <param name="cacheKey">string cacheKey to check</param>
     /// <returns>bool whether cache needs to be reloaded or not</returns>
     public bool ShouldCacheReload(string cacheKey);
+
+    long GetCacheVersion(string cacheKey);
 }

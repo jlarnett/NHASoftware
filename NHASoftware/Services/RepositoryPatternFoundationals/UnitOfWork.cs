@@ -30,6 +30,8 @@ public class UnitOfWork : IUnitOfWork
     public IGamePageRepository GamePageRepository { get; set; }
     public IHiddenPostRepository HiddenPostRepository { get; set; }
     public IReportedPostRepository ReportedPostRepository { get; set; }
+    public IMyAnimeListRepository MyAnimeListRepository { get; set; }
+    public IMyGameListRepository MyGameListRepository { get; set; }
 
 
     private readonly ILogger<UnitOfWork> _logger;
@@ -53,6 +55,8 @@ public class UnitOfWork : IUnitOfWork
         GamePageRepository = new GamePageRepository(_context);
         HiddenPostRepository = new HiddenPostRepository(_context);
         ReportedPostRepository = new ReportedPostRepository(_context);
+        MyAnimeListRepository = new MyAnimeListRepository(_context);
+        MyGameListRepository = new MyGameListRepository(_context);
         AnimeEpisodeRepository = new AnimeEpisodeRepository(_context);
         _logger = logger;
     }

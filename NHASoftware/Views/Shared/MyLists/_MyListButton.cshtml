@@ -1,0 +1,32 @@
+@using System.Security.Claims
+@using NHA.Website.Software.Services.RepositoryPatternFoundationals
+@using NHA.Website.Software.Views.Shared.MyLists
+@model MyListButtonVm
+@inject IUnitOfWork UnitOfWork
+
+@{
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+}
+@if (User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(userId))
+{
+    var isAnime = Model.Type == MyListType.Anime;
+    var isSaved = Model.IsSaved ?? (isAnime
+        ? await UnitOfWork.MyAnimeListRepository.CountAsync(item => item.OwnerId == userId && item.AnimeId == Model.ItemId) > 0
+        : await UnitOfWork.MyGameListRepository.CountAsync(item => item.OwnerId == userId && item.GameId == Model.ItemId) > 0);
+    var listName = isAnime ? "Anime" : "Game";
+    var itemDescription = string.IsNullOrWhiteSpace(Model.ItemName) ? listName : $"{listName}: {Model.ItemName}";
+    var addUrl = isAnime ? Url.Action("AddToMyAnimeList", "Anime") : Url.Action("AddToMyGameList", "Game");
+    var removeUrl = isAnime ? Url.Action("RemoveFromMyAnimeList", "Anime") : Url.Action("RemoveFromMyGameList", "Game");
+    var addText = isAnime ? "Add to Watchlist" : "Add to PlayList";
+    var removeText = isAnime ? "Remove from Watchlist" : "Remove from PlayList";
+
+    <span class="my-list-toggle" data-list-type="@Model.Type" data-item-id="@Model.ItemId" data-item-name="@Model.ItemName"
+         data-item-field="@(isAnime ? "animeId" : "gameId")" data-add-url="@addUrl" data-remove-url="@removeUrl"
+         data-add-text="@addText" data-remove-text="@removeText" data-add-label="@($"{addText} ({itemDescription})")" data-remove-label="@($"{removeText} ({itemDescription})")" data-saved="@isSaved.ToString().ToLowerInvariant()">
+        @Html.AntiForgeryToken()
+        <button type="button" class="btn badge interactable border rounded-pill @(isSaved ? "bg-primary-subtle text-primary-emphasis border-primary-subtle" : "bg-success-subtle text-success-emphasis border-success-subtle") my-list-toggle-button" aria-label="@($"{(isSaved ? removeText : addText)} ({itemDescription})")">
+            <i class="bi @(isSaved ? "bi-dash-circle" : "bi-plus-circle") me-1 my-list-toggle-icon" aria-hidden="true"></i><span class="my-list-toggle-label">@(isSaved ? removeText : addText)</span>
+        </button>
+        <span class="my-list-toggle-status ms-2" role="status" aria-live="polite"></span>
+    </span>
+}

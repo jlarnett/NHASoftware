@@ -1,8 +1,12 @@
-﻿namespace NHA.Website.Software.Services.CacheLoadingManager;
+﻿using System.Collections.Concurrent;
+
+namespace NHA.Website.Software.Services.CacheLoadingManager;
 public class CacheLoadingManager : ICacheLoadingManager
 {
     private readonly Dictionary<string, CacheLoadingManagerOptions> _cacheLoadingOptions = new Dictionary<string, CacheLoadingManagerOptions>();
     private readonly Dictionary<string, CacheReloadingEntry> _cacheReloadEntries = new Dictionary<string, CacheReloadingEntry>();
+    private readonly ConcurrentDictionary<string, long> _cacheVersions = new();
+    private readonly object _sync = new();
 
     private readonly ILogger _logger;
 
@@ -18,22 +22,7 @@ public class CacheLoadingManager : ICacheLoadingManager
     /// <param name="incrementAmount">amount to increment cacheChangeCounter by</param>
     public void IncrementCacheChangeCounter(string cacheKey, int incrementAmount = 1)
     {
-        if (_cacheLoadingOptions.TryGetValue(cacheKey, out CacheLoadingManagerOptions? options))
-        {
-            if (!_cacheReloadEntries.ContainsKey(cacheKey))
-                _cacheReloadEntries.Add(cacheKey, new CacheReloadingEntry());
-            else
-            {
-                _cacheReloadEntries[cacheKey].CacheChangeCounter += incrementAmount;
-                if (_cacheReloadEntries[cacheKey].CacheChangeCounter >=
-                    options.NumberOfModificationsBeforeCacheReload)
-                    _cacheReloadEntries[cacheKey].ReloadCache = true;
-            }
-        }
-        else
-        {
-            _cacheLoadingOptions.Add(cacheKey, new CacheLoadingManagerOptions());
-        }
+        IncrementCacheChangeCounter(cacheKey, new CacheLoadingManagerOptions(), incrementAmount);
     }
 
     /// <summary>
@@ -44,23 +33,29 @@ public class CacheLoadingManager : ICacheLoadingManager
     /// <param name="incrementAmount">amount to increment the cacheChangeCounter by</param>
     public void IncrementCacheChangeCounter(string cacheKey, CacheLoadingManagerOptions suppliedCacheReloadOptions, int incrementAmount = 1)
     {
-        if (_cacheLoadingOptions.TryGetValue(cacheKey, out CacheLoadingManagerOptions? options))
+        lock (_sync)
         {
-            if (!_cacheReloadEntries.ContainsKey(cacheKey))
-                _cacheReloadEntries.Add(cacheKey, new CacheReloadingEntry());
+            _cacheVersions.AddOrUpdate(cacheKey, 1, (_, version) => version + 1);
+            if (_cacheLoadingOptions.TryGetValue(cacheKey, out CacheLoadingManagerOptions? options))
+            {
+                if (!_cacheReloadEntries.ContainsKey(cacheKey))
+                    _cacheReloadEntries.Add(cacheKey, new CacheReloadingEntry());
+                else
+                {
+                    _cacheReloadEntries[cacheKey].CacheChangeCounter += incrementAmount;
+                    if (_cacheReloadEntries[cacheKey].CacheChangeCounter >=
+                        options.NumberOfModificationsBeforeCacheReload)
+                        _cacheReloadEntries[cacheKey].ReloadCache = true;
+                }
+            }
             else
             {
-                _cacheReloadEntries[cacheKey].CacheChangeCounter += incrementAmount;
-                if (_cacheReloadEntries[cacheKey].CacheChangeCounter >=
-                    options.NumberOfModificationsBeforeCacheReload)
-                    _cacheReloadEntries[cacheKey].ReloadCache = true;
+                _cacheLoadingOptions.Add(cacheKey, suppliedCacheReloadOptions);
             }
         }
-        else
-        {
-            _cacheLoadingOptions.Add(cacheKey, suppliedCacheReloadOptions);
-        }
     }
+
+    public long GetCacheVersion(string cacheKey) => _cacheVersions.GetValueOrDefault(cacheKey);
     /// <summary>
     /// Checks whether the specified cache needs to be reloaded. Meaning counter > minimumReloadValue
     /// </summary>
@@ -68,22 +63,25 @@ public class CacheLoadingManager : ICacheLoadingManager
     /// <returns>bool whether cache needs to be reloaded or not</returns>
     public bool ShouldCacheReload(string cacheKey)
     {
-        if (_cacheReloadEntries.ContainsKey(cacheKey))
+        lock (_sync)
         {
-            var result = _cacheReloadEntries[cacheKey].ReloadCache;
-
-            if (result)
+            if (_cacheReloadEntries.ContainsKey(cacheKey))
             {
-                _cacheReloadEntries[cacheKey].ReloadCache = false;
-                return result;
+                var result = _cacheReloadEntries[cacheKey].ReloadCache;
+
+                if (result)
+                {
+                    _cacheReloadEntries[cacheKey].ReloadCache = false;
+                    return result;
+                }
+
+                return false;
             }
 
-            return false;
+            _logger.LogError("CacheLoadingManager was unable to locate cacheKey when checking for reload. Adding key to dictionaries.");
+            TryAddCacheReloadEntryToDictionary(cacheKey);
+            return _cacheReloadEntries[cacheKey].ReloadCache;
         }
-
-        _logger.LogError("CacheLoadingManager was unable to locate cacheKey when checking for reload. Adding key to dictionaries.");
-        TryAddCacheReloadEntryToDictionary(cacheKey);
-        return _cacheReloadEntries[cacheKey].ReloadCache;
     }
 
     private void TryAddCacheReloadEntryToDictionary(string cacheKey)

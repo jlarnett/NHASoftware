@@ -1,0 +1,42 @@
+@using System.Security.Claims
+@using NHA.Website.Software.Services.RepositoryPatternFoundationals
+@using NHA.Website.Software.Views.Shared
+@using NHA.Website.Software.Views.Shared.MyLists
+@model AnimePreviewListVm
+@inject IUnitOfWork UnitOfWork
+
+@{
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var showListButtons = User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(userId);
+    var savedAnimeIds = new HashSet<int>();
+    if (showListButtons && Model.Items.Count > 0)
+    {
+        var animeIds = Model.Items.Select(anime => anime.Id).ToHashSet();
+        var savedAnime = await UnitOfWork.MyAnimeListRepository.FindWithoutTrackingAsync(item => item.OwnerId == userId && animeIds.Contains(item.AnimeId), Context.RequestAborted);
+        savedAnimeIds = savedAnime.Select(item => item.AnimeId).ToHashSet();
+    }
+}
+
+<div class="genre-list @(showListButtons ? "genre-list--with-buttons" : "")">
+    @foreach (var anime in Model.Items)
+    {
+        var displayName = Model.UseJapaneseNames ? anime.AnimeJapaneseName : anime.AnimeName;
+        <div class="genre-list-row">
+            <a asp-action="AnimePage" asp-route-id="@anime.Id" asp-controller="Anime"
+               class="d-block link-primary animepage-links js-genre-preview"
+               data-preview-type="Anime"
+               data-preview-title="@displayName"
+               data-preview-image="@anime.AnimeImageUrl"
+               data-preview-summary="@GenrePreview.Summary(anime.AnimeSummary)"
+               data-preview-score-label="Jikan score"
+               data-preview-score="@(anime.AnimeJikanScore is > 0 ? anime.AnimeJikanScore.Value.ToString("0.##") + " / 10" : "Not available")"
+               data-preview-episodes="@anime.EpisodeCount"
+               data-preview-upvotes="@anime.UpVotes"
+               data-preview-downvotes="@anime.DownVotes">@displayName</a>
+            @if (showListButtons)
+            {
+                <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(anime.Id, MyListType.Anime, savedAnimeIds.Contains(anime.Id), anime.AnimeName))" />
+            }
+        </div>
+    }
+</div>

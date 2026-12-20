@@ -1,0 +1,40 @@
+@using System.Security.Claims
+@using NHA.Website.Software.Entities.Game
+@using NHA.Website.Software.Services.RepositoryPatternFoundationals
+@using NHA.Website.Software.Views.Shared
+@using NHA.Website.Software.Views.Shared.MyLists
+@model IReadOnlyList<GamePage>
+@inject IUnitOfWork UnitOfWork
+
+@{
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var showListButtons = User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(userId);
+    var savedGameIds = new HashSet<int>();
+    if (showListButtons && Model.Count > 0)
+    {
+        var gameIds = Model.Select(game => game.Id).ToHashSet();
+        var savedGames = await UnitOfWork.MyGameListRepository.FindWithoutTrackingAsync(item => item.OwnerId == userId && gameIds.Contains(item.GameId), Context.RequestAborted);
+        savedGameIds = savedGames.Select(item => item.GameId).ToHashSet();
+    }
+}
+
+<div class="genre-list @(showListButtons ? "genre-list--with-buttons" : "")">
+    @foreach (var game in Model)
+    {
+        <div class="genre-list-row">
+            <a asp-action="GamePage" asp-route-id="@game.Id" asp-controller="Game" class="link-primary animepage-links js-genre-preview"
+               data-preview-type="Game"
+               data-preview-title="@game.Name"
+               data-preview-image="@game.ImageUrl"
+               data-preview-summary="@GenrePreview.Summary(game.Summary)"
+               data-preview-score-label="RAWG score"
+               data-preview-score="@(game.GameScore is > 0 ? game.GameScore.Value.ToString("0.##") + " / 5" : "Not available")"
+               data-preview-upvotes="@game.UpVotes"
+               data-preview-downvotes="@game.DownVotes">@game.Name</a>
+            @if (showListButtons)
+            {
+                <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(game.Id, MyListType.Game, savedGameIds.Contains(game.Id), game.Name))" />
+            }
+        </div>
+    }
+</div>

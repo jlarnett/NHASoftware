@@ -1,5 +1,6 @@
 ﻿@using NHA.Website.Software.Services.RepositoryPatternFoundationals
 @using NHA.Website.Software.Views.Shared.Sponsers.ViewModel
+@using NHA.Website.Software.Views.Shared.MyLists
 @model NHA.Website.Software.Entities.Game.GamePage
 @inject IUnitOfWork UnitOfWork;
 
@@ -59,11 +60,13 @@
     var randomGame = await UnitOfWork.GamePageRepository.GetRandomEntityAsync();
 }
 <div>
+    <h4 class="mt-2">@Model.Name • <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(Model.Id, MyListType.Game, ItemName: Model.Name))" /></h4>
+
+    <hr/>
+
     <div class="row my-auto">
-        <h2 class="col-auto my-auto">@Model.Name</h2>
         <a id="nextLink" asp-action="GamePage" class="col-auto my-auto" asp-route-id="@randomGame!.Id" asp-controller="Game">Next &#x2794;</a>
     </div>
-    <hr/>
 
     @{
         int runningCount = Model.UpVotes - Model.DownVotes;

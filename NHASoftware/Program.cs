@@ -172,6 +172,8 @@ builder.Services.AddScoped<IUserLikeRepository, UserLikeRepository>();
 builder.Services.AddScoped<IFriendRepository, FriendRepository>();
 builder.Services.AddScoped<IFriendRequestRepository, FriendRequestRepository>();
 builder.Services.AddScoped<IChatMessageRepository, ChatMessageRepository>();
+builder.Services.AddScoped<IMyAnimeListRepository, MyAnimeListRepository>();
+builder.Services.AddScoped<IMyGameListRepository, MyGameListRepository>();
 builder.Services.AddScoped<ITimeBender, TimeBender>();
 builder.Services.AddScoped<IPostBuilder, PostBuilder>();
 builder.Services.AddScoped<ISessionHistoryRepository, SessionHistoryRepository>();

@@ -1,0 +1,54 @@
+@using System.Globalization
+@using NHA.Website.Software.Views.Shared.MyLists
+@model IReadOnlyList<NHA.Website.Software.Entities.Anime.AnimePage>
+
+@{
+    ViewData["Title"] = "My Anime List";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<section class="personal-list rounded-4 border border-light-subtle bg-body-tertiary shadow-sm p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <h2 class="mb-0">My Anime List <span class="personal-list-count badge rounded-pill bg-primary-subtle text-primary-emphasis">@Model.Count</span></h2>
+        <a asp-controller="Anime" asp-action="Index" class="btn btn-outline-primary rounded-pill">Browse Anime</a>
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <p class="text-body-secondary mb-0">You haven't added any anime to your list yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle personal-list-table">
+                <caption class="visually-hidden">Anime in your list</caption>
+                <thead>
+                    <tr><th scope="col">Anime</th><th scope="col">Status</th><th scope="col">Genres</th><th scope="col">Jikan Score</th><th scope="col">Actions</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var anime in Model)
+                    {
+                        <tr>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(anime.AnimeImageUrl))
+                                {
+                                    <img src="@anime.AnimeImageUrl" alt="" width="48" height="64" loading="lazy" class="rounded me-2" style="object-fit: cover;" />
+                                }
+                                <a asp-controller="Anime" asp-action="AnimePageDetails" asp-route-id="@anime.Id">@anime.AnimeName</a>
+                            </td>
+                            <td>@(string.IsNullOrWhiteSpace(anime.AnimeStatus) ? "Not available" : anime.AnimeStatus)</td>
+                            <td>@(string.IsNullOrWhiteSpace(anime.AnimeGenres) ? "Not available" : anime.AnimeGenres.Replace(";", ", "))</td>
+                            <td data-order="@(anime.AnimeJikanScore?.ToString(CultureInfo.InvariantCulture) ?? "-1")">@(anime.AnimeJikanScore?.ToString("0.##") ?? "Not available")</td>
+                            <td><partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(anime.Id, MyListType.Anime, true, anime.AnimeName))" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="personal-list-empty text-body-secondary mb-0 d-none">You haven't added any anime to your list yet.</p>
+    }
+</section>
+
+@section Scripts {
+    <script src="~/Scripts/Shared/PersonalList.js" asp-append-version="true"></script>
+}
