@@ -11,7 +11,7 @@
 
     $('#ContentFeed').on('click', '.delete-post-link' ,function (e) {
 
-        var EventBtn = $(e.target);
+        var EventBtn = $(e.currentTarget);
         var postId = EventBtn.attr("post-id");
         var isComment = EventBtn.attr("is-comment");
         let uuid = EventBtn.attr("uuid");
