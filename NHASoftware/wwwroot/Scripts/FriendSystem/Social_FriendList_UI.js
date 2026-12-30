@@ -1,4 +1,22 @@
-﻿$(window).on("load", function () {
+﻿$(function () {
+    const friendList = document.getElementById('FriendListUI');
+    if (friendList) {
+        const search = document.getElementById('friend-list-search');
+        const status = document.getElementById('friend-list-search-status');
+        search.addEventListener('input', function () {
+            const query = search.value.trim().toLocaleLowerCase();
+            let matches = 0;
+            friendList.querySelectorAll('[data-friend-name]').forEach(function (friend) {
+                const matchesQuery = friend.getAttribute('data-friend-name').toLocaleLowerCase().includes(query);
+                friend.hidden = !matchesQuery;
+                if (matchesQuery) matches++;
+            });
+            status.textContent = query && matches === 0 ? 'No friends found.' : '';
+        });
+    }
+});
+
+$(window).on("load", function () {
 
     $("#ChsContainer").on('click', '.profile-link', function (e) {
         e.stopPropagation();

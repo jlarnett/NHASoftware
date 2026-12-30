@@ -13,9 +13,9 @@
 
     var anime = (await UnitOfWork.AnimePageRepository.FindWithoutTrackingAsync(static animePage => true)).ToList();
     var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-    var showListButtons = User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(userId);
+    var canLoadSavedLists = User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(userId);
     var savedAnimeIds = new HashSet<int>();
-    if (showListButtons && anime.Count > 0)
+    if (canLoadSavedLists && anime.Count > 0)
     {
         var savedAnime = await UnitOfWork.MyAnimeListRepository.FindWithoutTrackingAsync(item => item.OwnerId == userId, Context.RequestAborted);
         savedAnimeIds = savedAnime.Select(item => item.AnimeId).ToHashSet();
@@ -460,12 +460,9 @@
                                         }
                                     </div>
                                 }
-                                @if (showListButtons)
-                                {
-                                    <div class="mb-2 position-relative z-2">
-                                        <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(animePage.Id, MyListType.Anime, savedAnimeIds.Contains(animePage.Id), animePage.AnimeName))" />
-                                    </div>
-                                }
+                                <div class="mb-2 position-relative z-2">
+                                    <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(animePage.Id, MyListType.Anime, savedAnimeIds.Contains(animePage.Id), animePage.AnimeName))" />
+                                </div>
                                 <a asp-action="AnimePageDetails" asp-controller="Anime" asp-route-id="@animePage.Id" class="btn btn-outline-primary interactable podium-card__action">View details</a>
                             </div>
 
@@ -554,12 +551,9 @@
             </div>
         </div>
 
-        @if (showListButtons)
-        {
-            <template id="rankingListButtonTemplate">
-                <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(0, MyListType.Anime, false))" />
-            </template>
-        }
+        <template id="rankingListButtonTemplate">
+            <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(0, MyListType.Anime, false))" />
+        </template>
         <div id="rankingGrid" class="rankings-grid" data-initial-render-count="@initialRenderCount"></div>
 
         <div id="rankingLoadMoreContainer" class="d-flex justify-content-center mt-3 d-none">

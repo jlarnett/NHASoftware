@@ -30,9 +30,9 @@
 @{
     var featuredGame = (await _UnitOfWork.GamePageRepository.FindAsync(a => a.Featured)).FirstOrDefault();
     var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-    var showListButtons = User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(userId);
+    var canLoadSavedLists = User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(userId);
     var savedGameIds = new HashSet<int>();
-    if (showListButtons)
+    if (canLoadSavedLists)
     {
         var gameIds = topTenGames.Select(game => game.Id).ToHashSet();
         if (featuredGame is not null)
@@ -55,6 +55,11 @@
                     </div>
                 </div>
                 @Html.AntiForgeryToken()
+                <div class="mb-3">
+                    <label class="visually-hidden" for="friend-list-search">Search friends</label>
+                    <input id="friend-list-search" class="form-control form-control-sm" type="search" placeholder="Search friends" autocomplete="off" />
+                    <div class="small text-white-50" id="friend-list-search-status" role="status" aria-live="polite"></div>
+                </div>
                 @{
                     var friends = await _FriendSystem.GetUsersFriendListAsync(_UserManager.GetUserId(User)!);
                     var lastActiveTimes = await _SessionTracker.GetUsersLastActiveTimesAsync(friends.Select(friend => friend.Id));
@@ -97,7 +102,7 @@
                             var newMessages = await _UnitOfWork.ChatMessageRepository.GetNewMessageBetweenUsersAsync(friend.Key.Id, _UserManager.GetUserId(User)!);
 
 
-                            <div class="m-auto mb-2 w-100 rounded-4 border border-success border-opacity-25 bg-black bg-opacity-25 p-1 shadow-sm dropdown no-hover friend-list-entry">
+                            <div class="m-auto mb-2 w-100 rounded-4 border border-success border-opacity-25 bg-black bg-opacity-25 p-1 shadow-sm dropdown no-hover friend-list-entry" data-friend-name="@friend.Key.DisplayName">
                                 <button id="friend-dropdown-@friendButtonIdNumber" class="btn btn-dark border-0 bg-transparent rounded-4 p-0 overflow-hidden friend-list-trigger" data-bs-toggle="dropdown" aria-expanded="false" friend-id="@friend.Key.Id ">
                                     <div class="d-flex align-items-center flex-nowrap bg-transparent m-auto px-2 py-2 text-decoration-none fl-click friend-list-trigger-content" friend-id="@friend.Key.Id" role="button">
                                         <div class="flex-shrink-0 position-relative me-2" friend-id="@friend.Key.Id">
@@ -163,7 +168,7 @@
                             var newMessages = await _UnitOfWork.ChatMessageRepository.GetNewMessageBetweenUsersAsync(friend.Key.Id, _UserManager.GetUserId(User)!);
 
 
-                            <div class="m-auto mb-2 w-100 rounded-4 border border-light border-opacity-10 bg-black bg-opacity-25 p-1 shadow-sm dropdown no-hover">
+                            <div class="m-auto mb-2 w-100 rounded-4 border border-light border-opacity-10 bg-black bg-opacity-25 p-1 shadow-sm dropdown no-hover" data-friend-name="@friend.Key.DisplayName">
                                 <button id="friend-dropdown-@friendButtonIdNumber" class="btn btn-dark border-0 bg-transparent rounded-4 p-0 overflow-hidden friend-list-trigger" data-bs-toggle="dropdown" aria-expanded="false" friend-id="@friend.Key.Id ">
                                     <div class="d-flex align-items-center flex-nowrap bg-transparent m-auto px-2 py-2 text-decoration-none fl-click friend-list-trigger-content" friend-id="@friend.Key.Id" role="button">
                                         <div class="flex-shrink-0 position-relative me-2" friend-id="@friend.Key.Id">
@@ -225,18 +230,16 @@
                     </div>
         
                     <div class="row m-auto pt-1 pb-1 text-center">
-                        <a asp-action="GamePage" class="h5 text-body text-decoration-none interactable fw-semibold" asp-controller="Game" asp-route-id="@featuredGame.Id">@featuredGame.Name</a>
-                        @if (showListButtons)
-                        {
-                            <div class="mb-2">
-                                <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(featuredGame.Id, MyListType.Game, savedGameIds.Contains(featuredGame.Id), featuredGame.Name))" />
-                            </div>
-                        }
                         <div class="">
                             <a class="row text-center m-auto rounded-2 interactable" asp-controller="Game" asp-action="GamePage" asp-route-id="@featuredGame.Id">
                                 <img src="@featuredGame.ImageUrl" title="@featuredGame.Name" class="rounded-3 p-0" alt="@featuredGame.Name's cover photo" />
                             </a>
                         </div>
+                        <a asp-action="GamePage" class="h5 text-body text-decoration-none interactable fw-semibold" asp-controller="Game" asp-route-id="@featuredGame.Id">@featuredGame.Name</a>
+                        <div class="mb-2">
+                            <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(featuredGame.Id, MyListType.Game, savedGameIds.Contains(featuredGame.Id), featuredGame.Name))"/>
+                        </div>
+                        <hr/>
                         <div class="multiline-ellipsis expandable-ellipsis interactable-small mx-auto"
                              style="max-width: 350px;"
                              role="button"
@@ -244,7 +247,7 @@
                              aria-expanded="false"
                              title="Click to expand or collapse">
                             @Html.Raw(@featuredGame.Summary)
-                        </div> 
+                        </div>
                         @{ await Html.RenderPartialAsync("Sponsers/_GenreListPartial", new GenreListVm(@featuredGame.Genres ?? string.Empty, GenreListType.Game)); }
                         <div><strong>Score:</strong> @featuredGame.GameScore/5</div>
                     </div>
@@ -299,12 +302,9 @@
                                     </div>
                                     <span class="bg-body-secondary fw-semibold text-body-emphasis border px-2 py-1 border-light-subtle rounded-pill position-relative flex-shrink-0 ms-1">@game.GameScore/5</span>
                                 </div>
-                                @if (showListButtons)
-                                {
-                                    <div class="mt-2 position-relative z-2">
-                                        <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(game.Id, MyListType.Game, savedGameIds.Contains(game.Id), game.Name))" />
-                                    </div>
-                                }
+                                <div class="mt-2 position-relative z-2">
+                                    <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(game.Id, MyListType.Game, savedGameIds.Contains(game.Id), game.Name))" />
+                                </div>
                             </li>
                         }
                     </ol>
@@ -368,12 +368,16 @@
                     </div>
         
                     <div class="row m-auto pt-1 pb-1 text-center">
-                        <a asp-action="GamePage" class="h5 text-body text-decoration-none interactable fw-semibold" asp-controller="Game" asp-route-id="@featuredGame.Id">@featuredGame.Name</a>
                         <div class="">
                             <a class="row text-center m-auto rounded-2 interactable" asp-controller="Game" asp-action="GamePage" asp-route-id="@featuredGame.Id">
                                 <img src="@featuredGame.ImageUrl" title="@featuredGame.Name" class="rounded-3 p-0" alt="@featuredGame.Name's cover photo" />
                             </a>
                         </div>
+                        <a asp-action="GamePage" class="h5 text-body-emphasis text-decoration-none interactable fw-semibold my-2" asp-controller="Game" asp-route-id="@featuredGame.Id">@featuredGame.Name</a>
+                        <div class="mb-2">
+                            <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(featuredGame.Id, MyListType.Game, false, featuredGame.Name))" />
+                        </div>
+                        <hr/>
                         <div class="multiline-ellipsis expandable-ellipsis interactable-small mx-auto"
                              style="max-width: 350px;"
                              role="button"
@@ -436,6 +440,9 @@
                                         </div>
                                     </div>
                                     <span class="bg-body-secondary fw-semibold text-body-emphasis border px-2 py-1 border-light-subtle rounded-pill position-relative flex-shrink-0 ms-1">@game.GameScore/5</span>
+                                </div>
+                                <div class="mt-2 position-relative z-2">
+                                    <partial name="MyLists/_MyListButton" model="@(new MyListButtonVm(game.Id, MyListType.Game, false, game.Name))" />
                                 </div>
                             </li>
                         }

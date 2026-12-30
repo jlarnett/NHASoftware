@@ -6,16 +6,17 @@ const vm = require('node:vm');
 
 const scripts = path.join(__dirname, '..', '..', 'NHASoftware', 'wwwroot', 'Scripts', 'Shared');
 
-function setup(type, count, response) {
+function setup(type, count, response, canUseList = true) {
     const document = {};
     const element = { isConnected: true };
     const button = {};
     const attrs = {
+        'data-can-use-list': String(canUseList),
         'data-list-type': type,
         'data-item-id': '42',
         'data-item-name': 'Example',
         'data-item-field': type === 'Anime' ? 'animeId' : 'gameId',
-        'data-saved': 'true',
+        'data-saved': String(canUseList),
         'data-remove-url': '/remove',
         'data-add-text': 'Add',
         'data-remove-text': 'Remove',
@@ -134,3 +135,13 @@ test('failed removal leaves the entry in the list and displays an error', () => 
     assert.equal(state.status, 'Unable to update your list. Please try again.');
     assert.equal(state.notifications.length, 0);
 });
+
+for (const type of ['Anime', 'Game']) {
+    test(`${type} guest click displays a login error without sending a request`, () => {
+        const state = setup(type, 0, 'success', false);
+        state.click();
+        assert.equal(state.status, 'Please log in to add items to your list.');
+        assert.equal(state.request, undefined);
+        assert.equal(state.events.length, 0);
+    });
+}
