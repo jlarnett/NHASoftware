@@ -12,6 +12,10 @@ function setMyListToggleState(element, isSaved) {
 
 $(document).on('click', '.my-list-toggle-button', function () {
     const container = $(this).closest('.my-list-toggle');
+    if (container.attr('data-can-use-list') === 'false') {
+        container.find('.my-list-toggle-status').removeClass('visually-hidden').addClass('mt-2').text('Please log in to add items to your list.');
+        return;
+    }
     const saved = container.attr('data-saved') === 'true';
     function matchingButtons() {
         return $('.my-list-toggle').filter(function () {
@@ -36,7 +40,7 @@ $(document).on('click', '.my-list-toggle-button', function () {
 
     buttons.prop('disabled', true);
     $(document).trigger('my-list:pending', [container.attr('data-list-type'), container.attr('data-item-id'), true]);
-    matching.find('.my-list-toggle-status').text('');
+    matching.find('.my-list-toggle-status').removeClass('mt-2').text('');
     $.ajax({
         url: container.attr(saved ? 'data-remove-url' : 'data-add-url'),
         type: 'POST',
@@ -55,7 +59,7 @@ $(document).on('click', '.my-list-toggle-button', function () {
         } else {
             const statusContainer = container[0].isConnected ? container : matchingButtons().first();
             if (statusContainer.length) {
-                statusContainer.find('.my-list-toggle-status').removeClass('visually-hidden').text('Unable to update your list. Please try again.');
+                statusContainer.find('.my-list-toggle-status').removeClass('visually-hidden').addClass('mt-2').text('Unable to update your list. Please try again.');
             } else {
                 SystemNotification.createNotification('Unable to update your list. Please try again.');
             }

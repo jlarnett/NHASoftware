@@ -78,7 +78,9 @@ document.querySelectorAll('.js-genre-preview').forEach(link => {
             if (rowToggle) {
                 const previewToggle = rowToggle.cloneNode(true);
                 previewToggle.classList.add('d-inline-block', 'mt-2');
-                previewToggle.querySelector('.my-list-toggle-status').textContent = '';
+                const status = previewToggle.querySelector('.my-list-toggle-status');
+                status.textContent = '';
+                status.classList.remove('mt-2');
                 content.append(previewToggle);
             }
             return content;

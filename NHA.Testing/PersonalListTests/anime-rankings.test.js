@@ -9,7 +9,7 @@ const rankingView = fs.readFileSync(path.join(root, 'Views', 'Anime', 'AnimeRank
 const rankingScript = rankingView.match(/@section Scripts\s*\{\s*<script>([\s\S]*?)<\/script>/)[1];
 const buttonScript = fs.readFileSync(path.join(root, 'wwwroot', 'Scripts', 'Shared', 'MyListButton.js'), 'utf8');
 
-function setup(authenticated) {
+function setup() {
     const handlers = {};
     function node() {
         return {
@@ -39,7 +39,7 @@ function setup(authenticated) {
         }
     });
     elements.rankingGrid.querySelectorAll = () => elements.rankingGrid.placeholders;
-    if (authenticated) elements.rankingListButtonTemplate = { content: { firstElementChild: { cloneNode: toggle } } };
+    elements.rankingListButtonTemplate = { content: { firstElementChild: { cloneNode: toggle } } };
     const document = {
         getElementById(id) { return elements[id] || null; },
         querySelectorAll() { return []; },
@@ -72,7 +72,7 @@ function setup(authenticated) {
 }
 
 test('ranking buttons survive load more, state changes, and pending re-renders', () => {
-    const { document, elements, $ } = setup(true);
+    const { document, elements, $ } = setup();
     let first = elements.rankingGrid.placeholders[0].toggle;
     assert.equal(first.attrs['data-item-name'], 'A & <B>');
     assert.equal(first.attrs['data-saved'], 'false');
@@ -96,8 +96,9 @@ test('ranking buttons survive load more, state changes, and pending re-renders',
     assert.equal(first.button.disabled, false);
 });
 
-test('guest leaderboard renders without list buttons', () => {
-    const { elements } = setup(false);
-    assert.equal(elements.rankingGrid.placeholders.length, 0);
+test('leaderboard renders list buttons from the template', () => {
+    const { elements } = setup();
+    assert.equal(elements.rankingGrid.placeholders.length, 1);
+    assert.ok(elements.rankingGrid.placeholders[0].toggle);
     assert.match(elements.rankingGrid.html, /\/Anime\/AnimePageDetails\?id=1/);
 });
