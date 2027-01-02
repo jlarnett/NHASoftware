@@ -4,6 +4,7 @@ using NHA.Website.Software.ConsumableEntities.DTOs;
 using NHA.Website.Software.Entities.FriendSystem;
 using NHA.Website.Software.Entities.Identity;
 using NHA.Website.Software.Services.FriendSystem;
+using NHA.Website.Software.Services.Notifications;
 using NHA.Website.Software.Services.RepositoryPatternFoundationals;
 using NSubstitute;
 
@@ -16,6 +17,7 @@ namespace NHA.Unit.Tests.FriendSystemTests
         private IFriendRequestRepository _friendRequestRepository = null!;
         private IFriendRepository _friendRepository = null!;
         private IMapper _mapper = null!;
+        private INotificationPublisher _notificationPublisher = null!;
         private FriendSystem _sut = null!;
 
         [TestInitialize]
@@ -32,7 +34,9 @@ namespace NHA.Unit.Tests.FriendSystemTests
             _friendRequestRepository.AddAsync(Arg.Any<FriendRequest>()).Returns(Task.CompletedTask);
             _friendRepository.AddAsync(Arg.Any<Friends>()).Returns(Task.CompletedTask);
 
-            _sut = new FriendSystem(_unitOfWork, _mapper);
+            _notificationPublisher = Substitute.For<INotificationPublisher>();
+
+            _sut = new FriendSystem(_unitOfWork, _mapper, _notificationPublisher);
         }
 
         [TestMethod]
@@ -152,6 +156,12 @@ namespace NHA.Unit.Tests.FriendSystemTests
                 Arg.Is<Friends>(f =>
                     f.FriendOneId == "sender" &&
                     f.FriendTwoId == "recipient"));
+
+            await _notificationPublisher.Received(1).PublishAsync(
+                "AcceptFriendRequest",
+                new AcceptFriendRequestPayload("recipient", "sender"),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>());
         }
 
         [TestMethod]
@@ -184,6 +194,7 @@ namespace NHA.Unit.Tests.FriendSystemTests
 
             Assert.IsFalse(result);
             await _friendRepository.DidNotReceive().AddAsync(Arg.Any<Friends>());
+            Assert.AreEqual(0, _notificationPublisher.ReceivedCalls().Count());
         }
 
         [TestMethod]

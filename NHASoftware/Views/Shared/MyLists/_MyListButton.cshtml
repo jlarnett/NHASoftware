@@ -15,8 +15,8 @@
     var itemDescription = string.IsNullOrWhiteSpace(Model.ItemName) ? listName : $"{listName}: {Model.ItemName}";
     var addUrl = isAnime ? Url.Action("AddToMyAnimeList", "Anime") : Url.Action("AddToMyGameList", "Game");
     var removeUrl = isAnime ? Url.Action("RemoveFromMyAnimeList", "Anime") : Url.Action("RemoveFromMyGameList", "Game");
-    var addText = isAnime ? "Add to Watchlist" : "Add to PlayList";
-    var removeText = isAnime ? "Remove from Watchlist" : "Remove from PlayList";
+    var addText = isAnime ? "Add to Watchlist" : "Add to Playlist";
+    var removeText = isAnime ? "Remove from Watchlist" : "Remove from Playlist";
 }
 
     <span class="my-list-toggle d-inline-block" data-list-type="@Model.Type" data-item-id="@Model.ItemId" data-item-name="@Model.ItemName"

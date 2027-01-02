@@ -2,15 +2,18 @@
 using NHA.Website.Software.ConsumableEntities.DTOs;
 using NHA.Website.Software.Entities.FriendSystem;
 using NHA.Website.Software.Entities.Identity;
+using NHA.Website.Software.Services.Notifications;
 using NHA.Website.Software.Services.RepositoryPatternFoundationals;
 namespace NHA.Website.Software.Services.FriendSystem;
 public class FriendSystem : IFriendSystem
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
+    private readonly INotificationPublisher _notificationPublisher;
 
-    public FriendSystem(IUnitOfWork unitOfWork, IMapper mapper)
+    public FriendSystem(IUnitOfWork unitOfWork, IMapper mapper, INotificationPublisher notificationPublisher)
     {
+        _notificationPublisher = notificationPublisher;
         _unitOfWork = unitOfWork;
         _mapper = mapper;
     }
@@ -87,7 +90,17 @@ public class FriendSystem : IFriendSystem
                 });
 
                 var rowsChanged = await _unitOfWork.CompleteAsync();
-                return rowsChanged > 0;
+
+                if (rowsChanged <= 0)
+                {
+                    return false;
+                }
+
+                await _notificationPublisher.PublishAsync(
+                    notificationType: "AcceptFriendRequest",
+                    payload: new AcceptFriendRequestPayload(friendRequest.RecipientUserId!, friendRequest.SenderUserId!));
+
+                return true;
             }
 
             return false;

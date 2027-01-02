@@ -32,7 +32,7 @@
     width: 100%;
     background-color: transparent;
     z-index: 1020;
-    padding-bottom: .75rem;
+    padding-bottom: .25rem;
 }
 
 .home-post-form-row {
@@ -45,6 +45,15 @@
 
 body[data-bs-theme="dark"] .home-post-form-row {
     background-color: rgba(255, 255, 255, 0.03);
+}
+
+.home-post-composer.is-minimized .home-post-form-row > :not(.home-composer-header),
+.home-post-composer.is-minimized > :not(.home-post-form-row) {
+    display: none !important;
+}
+
+.home-post-composer.is-minimized .home-composer-header {
+    border-bottom: 0 !important;
 }
 
 .post-container {
@@ -432,6 +441,21 @@ body[data-bs-theme="dark"] .note-editor.note-frame .note-placeholder {
     margin-bottom: 0;
 }
 
+.comment-image {
+    max-width: 100%;
+    max-height: 20rem;
+    object-fit: contain;
+}
+
+.comment-emoji-menu {
+    width: 14rem;
+}
+
+.comment-image-input {
+    width: auto;
+    max-width: 100%;
+}
+
 .comment-composer {
     margin-left: 3.5rem;
 }
@@ -452,12 +476,13 @@ body[data-bs-theme="dark"] .note-editor.note-frame .note-placeholder {
 .comment-composer-editor-wrap .note-editor.note-frame {
     border: 1px solid rgba(108, 117, 125, 0.2);
     border-radius: 0.75rem;
-    overflow: hidden;
+    overflow: visible;
     background: var(--bs-body-bg);
 }
 
 .comment-composer-editor-wrap .note-editor .note-toolbar {
-    display: none;
+    display: flex;
+    flex-wrap: wrap;
 }
 
 .comment-composer-editor-wrap .note-editor .note-statusbar {

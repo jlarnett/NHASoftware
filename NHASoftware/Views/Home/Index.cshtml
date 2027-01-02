@@ -17,7 +17,8 @@
     const int homeFeedPageSize = 25;
 }
 <head>
-    <link rel="stylesheet" href="~/css/MainPostFeed.css">
+    <link rel="stylesheet" href="~/css/MainPostFeed.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/CommentEditor.css" asp-append-version="true">
 </head>
 
 
@@ -27,12 +28,21 @@
             @if (_SignInManager.IsSignedIn(User))
             {
                 @Html.AntiForgeryToken()
-                <div class="home-post-composer mb-4" style="opacity: 0.97;">
+                <div class="home-post-composer " style="opacity: 0.97;">
                     <div class="row g-0 border home-post-form-row rounded-4 shadow-sm overflow-hidden">
-                        <div class="col-12 px-3 pt-3 pb-2 border-bottom border-light-subtle bg-body-tertiary">
+                        <div class="col-12 px-3 py-2 border-bottom border-light-subtle bg-body-tertiary home-composer-header">
                             <div class="d-flex align-items-center gap-2 small text-uppercase fw-semibold text-primary-emphasis">
-                                <i class="bi bi-stars"></i>
+                                <i class="bi bi-stars" aria-hidden="true"></i>
                                 <span>Share an update</span>
+                                <button id="ToggleComposerBtn"
+                                        type="button"
+                                        class="btn btn-sm btn-link link-body-emphasis ms-auto px-2"
+                                        aria-controls="BasicPostForm HomeComposerActions"
+                                        aria-expanded="true"
+                                        aria-label="Minimize post box"
+                                        title="Minimize post box">
+                                    <i class="bi bi-dash-lg" aria-hidden="true"></i>
+                                </button>
                             </div>
                         </div>
                         <div class="col-12 px-0">
@@ -44,7 +54,7 @@
                             </form>
                         </div>
                     </div>
-                    <div class="row py-1 g-2 mx-0">
+                    <div id="HomeComposerActions" class="row py-1 g-2 mx-0">
                         <div class="col px-0">
                             <button id="SubmitBtn"
                                     user="@_UserManager.GetUserId(User)"
@@ -64,11 +74,12 @@
                                 <button id="AddPhotos"
                                         user="@_UserManager.GetUserId(User)"
                                         type="button"
-                                        class="btn btn-info w-100 d-flex align-items-center justify-content-center gap-2 fs-5 interactable"
+                                        class="btn btn-info w-100 d-flex align-items-center justify-content-center gap-2 fs-5 text-nowrap interactable"
                                         data-bs-toggle="modal"
-                                        data-bs-target="#AddPostPhotosModal">
-                                    <i class="bi bi-images"></i>
-                                    <span>Upload With Media</span>
+                                        data-bs-target="#AddPostPhotosModal"
+                                        aria-label="Upload With Media">
+                                    <i class="bi bi-images" aria-hidden="true"></i>
+                                    <span><span class="d-none d-md-inline">Upload With </span>Media</span>
                                 </button>
                             </div>
                         </feature>
@@ -184,6 +195,34 @@
 
             window.addEventListener('resize', syncComposerPosition);
             syncComposerPosition();
+        })();
+
+        (() => {
+            const composer = document.querySelector('.home-post-composer');
+            const toggle = document.getElementById('ToggleComposerBtn');
+
+            if (!composer || !toggle) {
+                return;
+            }
+
+            const storageKey = 'homeComposerMinimized';
+            const setMinimized = (minimized) => {
+                const label = minimized ? 'Expand post box' : 'Minimize post box';
+
+                composer.classList.toggle('is-minimized', minimized);
+                toggle.setAttribute('aria-expanded', String(!minimized));
+                toggle.setAttribute('aria-label', label);
+                toggle.title = label;
+                toggle.querySelector('i').className = minimized ? 'bi bi-chevron-up' : 'bi bi-dash-lg';
+            };
+
+            toggle.addEventListener('click', () => {
+                const minimized = !composer.classList.contains('is-minimized');
+                setMinimized(minimized);
+                localStorage.setItem(storageKey, String(minimized));
+            });
+
+            setMinimized(localStorage.getItem(storageKey) === 'true');
         })();
 
         ImageLoader.ShouldPostLoadImagesFromDB();

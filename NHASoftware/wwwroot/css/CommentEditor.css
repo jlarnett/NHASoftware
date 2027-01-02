@@ -1,0 +1,92 @@
+body[data-bs-theme="light"] .comment-composer-editor-wrap .note-editor.note-frame,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame {
+    background-color: var(--bs-body-bg);
+}
+
+body[data-bs-theme="light"] .comment-composer-editor-wrap .note-editor.note-frame .note-toolbar,
+body[data-bs-theme="light"] .comment-composer-editor-wrap .note-editor.note-frame .note-statusbar,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-toolbar,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-statusbar {
+    background-color: var(--bs-tertiary-bg);
+    color: var(--bs-body-color);
+}
+
+body[data-bs-theme="light"] .comment-composer-editor-wrap .note-editor.note-frame,
+body[data-bs-theme="light"] .comment-composer-editor-wrap .note-editor.note-frame .note-toolbar,
+body[data-bs-theme="light"] .comment-composer-editor-wrap .note-editor.note-frame .note-statusbar,
+body[data-bs-theme="light"] .comment-composer-editor-wrap .note-editor.note-frame .note-btn,
+body[data-bs-theme="light"] .comment-composer-editor-wrap .note-editor.note-frame .note-dropdown-menu {
+    border-color: rgba(108, 117, 125, 0.2);
+}
+
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-toolbar,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-statusbar,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-btn,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-dropdown-menu {
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+body[data-bs-theme="light"] .comment-composer-editor-wrap .note-editor.note-frame .note-btn,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-btn {
+    background-color: transparent;
+    color: var(--bs-body-color);
+}
+
+body[data-bs-theme="light"] .comment-composer-editor-wrap .note-editor.note-frame .note-btn:hover,
+body[data-bs-theme="light"] .comment-composer-editor-wrap .note-editor.note-frame .note-btn:focus {
+    background-color: rgba(13, 110, 253, 0.08);
+    color: var(--bs-body-color);
+}
+
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-btn:hover,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-btn:focus {
+    background-color: rgba(13, 110, 253, 0.18);
+    color: var(--bs-body-color);
+}
+
+body[data-bs-theme="light"] .comment-composer-editor-wrap .note-editor.note-frame .note-dropdown-menu,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-dropdown-menu {
+    min-width: 14rem;
+    background-color: var(--bs-body-bg);
+    color: var(--bs-body-color);
+}
+
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-btn-group .dropdown-toggle,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-btn-group .dropdown-toggle i,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-btn-group .dropdown-toggle span {
+    color: var(--bs-body-color) !important;
+}
+
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-dropdown-menu .note-btn:hover,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-dropdown-menu .note-btn:focus,
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-dropdown-menu .note-btn:hover * {
+    background: rgba(13, 110, 253, 0.18) !important;
+    color: #e9ecef !important;
+}
+
+body[data-bs-theme="light"] .comment-composer-editor-wrap .note-editor.note-frame .note-editable {
+    color: #000;
+}
+
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-editable {
+    color: #fff;
+}
+
+body[data-bs-theme="light"] .comment-composer-editor-wrap .note-editor.note-frame .note-placeholder {
+    color: rgba(0, 0, 0, 0.6);
+}
+
+body[data-bs-theme="dark"] .comment-composer-editor-wrap .note-editor.note-frame .note-placeholder {
+    color: rgba(255, 255, 255, 0.65);
+}
+
+body[data-bs-theme="dark"] .comment-emoji-toggle:hover,
+body[data-bs-theme="dark"] .comment-emoji-toggle:focus-visible,
+body[data-bs-theme="dark"] .comment-emoji-toggle.show,
+body[data-bs-theme="dark"] .comment-emoji-menu .comment-emoji:hover,
+body[data-bs-theme="dark"] .comment-emoji-menu .comment-emoji:focus-visible {
+    background-color: var(--bs-secondary-bg);
+    border-color: var(--bs-secondary-color);
+    color: var(--bs-body-color);
+}

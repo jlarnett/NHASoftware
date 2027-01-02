@@ -21,6 +21,14 @@ public class PostRepository : GenericRepository<Post>, IPostRepository
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
+    public async Task<List<Post>> GetChildPostsWithIncludesAsync(int parentPostId, CancellationToken cancellationToken = default) => await _context.Posts!
+            .Include(p => p.User)
+            .Include(p => p.ParentPost)
+            .Where(p => p.ParentPostId == parentPostId && !p.IsDeletedFlag && !p.IsHiddenFromUserProfile)
+            .OrderByDescending(p => p.CreationDate)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
     public async Task<List<Post>> GetParentPostsWithIncludesAsync(IEnumerable<int> hiddenPostIds, int pageNumber = 1, int pageSize = 10, CancellationToken cancellationToken = default)
     {
         if (pageNumber < 1) pageNumber = 1;

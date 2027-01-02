@@ -1,231 +1,215 @@
-﻿using Microsoft.EntityFrameworkCore.Storage.ValueConversion.Internal;
+﻿using System.Net;
+using System.Text.Json;
 using NHA.Website.Software.Entities.Anime;
 using NHA.Website.Software.Services.RepositoryPatternFoundationals;
 
 namespace NHA.Website.Software.Services.Anime
 {
-    public class AnimeLeecher(IUnitOfWork unitOfWork, ILogger<AnimeLeecher> logger) : IAnimeLeecher
+    public class AnimeLeecher(IUnitOfWork unitOfWork, ILogger<AnimeLeecher> logger, HttpClient http) : IAnimeLeecher
     {
         private const string baseUrl = "https://api.tenrai.org/v1/anime";
-        private int _pageNumber = 1;
+        private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
+        };
 
 
         public async Task LoadExternalAnime()
         {
             var currentAnime = (await unitOfWork.AnimePageRepository.GetAllAsync()).ToList();
-            var currentAnimeEpisodes = (await unitOfWork.AnimeEpisodeRepository.GetAllAsync()).ToList();
-            
-            bool hasMore = true;
-            int consecutiveFailures = 0;
-            const int MaxConsecutiveFailures = 5;
-            using var http = new HttpClient();
+            var existingEpisodes = (await unitOfWork.AnimeEpisodeRepository.GetAllAsync())
+                .GroupBy(episode => episode.AnimePageId)
+                .ToDictionary(group => group.Key, group => group.Select(episode => episode.EpisodeNumber).ToHashSet());
+            var byMalId = currentAnime.Where(page => page.MalId.HasValue).ToDictionary(page => page.MalId!.Value);
+            var seenIds = new HashSet<int>();
+            var pageNumber = 1;
+            bool hasMore;
 
-            while (hasMore)
+            do
             {
-                var url = $"{baseUrl}?page={this._pageNumber}&limit=25";
-                ApiResponse? response;
+                var response = await GetAsync<TenraiPage<TenraiAnime>>($"{baseUrl}?page={pageNumber}&limit=100&order_by=mal_id&sort=asc");
+                if (response.Data is null || response.Pagination?.HasNextPage is null || (response.Data.Count == 0 && response.Pagination.HasNextPage == true))
+                    throw new InvalidDataException($"Anime page {pageNumber} has invalid data or pagination.");
 
-                try
+                var hasPendingChanges = false;
+                foreach (var anime in response.Data)
                 {
-                    response = await http.GetFromJsonAsync<ApiResponse>(url);
-                }
-                catch (Exception e)
-                {
-                    consecutiveFailures++;
-                    logger.LogError(e, "Failed to load anime page {Page} (attempt {Attempt}/{Max})", _pageNumber, consecutiveFailures, MaxConsecutiveFailures);
+                    if (anime.MalId <= 0)
+                        throw new InvalidDataException($"Anime page {pageNumber} contains an invalid MAL ID.");
+                    if (!seenIds.Add(anime.MalId))
+                        continue;
 
-                    if (consecutiveFailures >= MaxConsecutiveFailures)
+                    var name = FirstAvailableName(anime.TitleEnglish, anime.Title, anime.TitleJapanese);
+                    if (string.IsNullOrEmpty(name))
                     {
-                        logger.LogError("Aborting anime import after {Max} consecutive failures", MaxConsecutiveFailures);
-                        break;
+                        logger.LogWarning("Skipping anime {MalId}: no title was supplied", anime.MalId);
+                        continue;
                     }
 
-                    await Task.Delay(TimeSpan.FromSeconds(5 * consecutiveFailures));
-                    continue;
-                }
-
-                consecutiveFailures = 0;
-
-                if (response?.data.Count > 0)
-                {
-                    foreach (var anime in response.data)
+                    var isNewAnime = false;
+                    if (!byMalId.TryGetValue(anime.MalId, out var animePage))
                     {
-                        var animeNames = GetAnimeNameVariants(anime);
-
-                        if (animeNames.Count == 0)
+                        var candidates = currentAnime.Where(page => !page.MalId.HasValue && DoesAnimePageMatch(page, anime)).ToList();
+                        if (candidates.Count > 1 || (candidates.Count == 1 &&
+                            (HasConflictingNames(candidates[0], anime) || !HasReliableName(candidates[0], anime))))
+                        {
+                            logger.LogWarning("Skipping anime {MalId}: existing title matches are ambiguous", anime.MalId);
                             continue;
-
-                        var displayName = BuildAnimeName(anime);
-                        var englishName = CleanAnimeName(anime.title_english);
-                        var japaneseName = CleanAnimeName(anime.title_japanese);
-
-                        var streamingUrl = $"{baseUrl}/{anime.mal_id}/streaming";
-                        StreamingResponse? streamingResponse = null;
-
-                        try
-                        {
-                            streamingResponse = await http.GetFromJsonAsync<StreamingResponse>(streamingUrl);
-                        }
-                        catch (Exception e)
-                        {
-                            logger.LogError(e.Message);
                         }
 
-                        var matchingAnimePages = currentAnime
-                            .Where(x => DoesAnimePageMatch(x, animeNames))
-                            .ToList();
-
-                        var exists = matchingAnimePages.Count != 0;
-                            
-                        if (!exists)
+                        animePage = candidates.SingleOrDefault();
+                        if (animePage is null)
                         {
-                            var summary = anime.synopsis ?? string.Empty;
-                            
-                            var animePage = new AnimePage()
-                            {
-                                AnimeName = displayName,
-                                AnimeEnglishName = englishName,
-                                AnimeJapaneseName = japaneseName,
-                                AnimeSummary = summary,
-                                AnimeImageUrl = anime.images.jpg.large_image_url,
-                                AnimeStatus = anime.status,
-                                AnimeJikanScore = anime.score,
-                                AnimeGenres = string.Join(';', anime.genres.Select(x => x.name)),
-                                AnimeBackground = anime.background ?? "",
-                                TrailerUrl = anime.trailer.embed_url ?? "",
-                                EpisodeCount = anime.episodes ?? 1,
-                            };
-
-                            if (streamingResponse != null)
-                            {
-                                animePage.Platforms = string.Join(';', streamingResponse.data.Select(x => x.name));
-                            }
-
+                            animePage = new AnimePage();
+                            isNewAnime = true;
                             await unitOfWork.AnimePageRepository.AddAsync(animePage);
                             currentAnime.Add(animePage);
                         }
-                        else
-                        {
-                            var episodeUrl = $"{baseUrl}/{anime.mal_id}/episodes";
-                            EpisodeResponse? episodeResponse = null;
-
-                            try
-                            {
-                                episodeResponse = await http.GetFromJsonAsync<EpisodeResponse>(episodeUrl);
-                            }
-                            catch (Exception e)
-                            {
-                                logger.LogError(e.Message);
-                            }
-
-                            //Exists we just want ot handle certain updates
-                            var summary = anime.synopsis ?? string.Empty;
-
-                            foreach (var animePage in matchingAnimePages)
-                            {
-                                animePage.AnimeName = displayName;
-                                animePage.AnimeEnglishName = englishName;
-                                animePage.AnimeJapaneseName = japaneseName;
-                                animePage.AnimeSummary = summary;
-                                animePage.AnimeImageUrl = anime.images.jpg.large_image_url;
-                                animePage.AnimeStatus = anime.status;
-                                animePage.AnimeJikanScore = anime.score;
-                                animePage.AnimeGenres = string.Join(';', anime.genres.Select(x => x.name));
-                                animePage.AnimeBackground = anime.background ?? "";
-                                animePage.TrailerUrl = anime.trailer.embed_url ?? "";
-                                animePage.EpisodeCount = anime.episodes ?? 1;
-
-                                if (streamingResponse != null)
-                                {
-                                    animePage.Platforms = string.Join(';', streamingResponse.data.Select(x => x.name));
-                                }
-
-                                if (episodeResponse != null)
-                                {
-                                    foreach (var episode in episodeResponse.data)
-                                    {
-                                        //If we already have a matching anime episode break
-                                        if (currentAnimeEpisodes.Any(x => x.AnimePageId.Equals(animePage.Id) && x.EpisodeName.Equals(episode.Title) &&
-                                                                            x.EpisodeNumber.Equals(episode.mal_id)))
-                                            continue;
-
-                                        await unitOfWork.AnimeEpisodeRepository.AddAsync(new AnimeEpisode()
-                                        {
-                                            AnimePageId = animePage.Id,
-                                            EpisodeName = episode.Title,
-                                            EpisodeSummary = "",
-                                            EpisodeNumber = episode.mal_id,
-                                            UpVotes = 0,
-                                            DownVotes = 0,
-                                            EpisodeContainsFiller = episode.Filler,
-                                        });
-                                    }
-                                }
-                            }
-                        }
-
-                        await Task.Delay(2000);
+                        animePage.MalId = anime.MalId;
+                        byMalId.Add(anime.MalId, animePage);
+                        hasPendingChanges = true;
                     }
 
-                    var affectedRows = await unitOfWork.CompleteAsync();
-                    this._pageNumber++;
-                }
-                else
-                {
-                    hasMore = false;
+                    var streaming = await GetAsync<TenraiResponse<List<TenraiLink>>>($"{baseUrl}/{anime.MalId}/streaming");
+                    if (streaming.Data is null)
+                        throw new InvalidDataException($"Streaming data is missing for anime {anime.MalId}.");
+
+                    hasPendingChanges |= MergeMetadata(animePage, anime, streaming.Data, name, isNewAnime);
+
+                    var episodeNumbers = existingEpisodes.GetValueOrDefault(animePage.Id) ?? new HashSet<int>();
+                    var episodePage = 1;
+                    bool hasMoreEpisodes;
+                    do
+                    {
+                        var episodes = await GetAsync<TenraiPage<TenraiEpisode>>($"{baseUrl}/{anime.MalId}/episodes?page={episodePage}");
+                        if (episodes.Data is null || episodes.Pagination?.HasNextPage is null || (episodes.Data.Count == 0 && episodes.Pagination.HasNextPage == true))
+                            throw new InvalidDataException($"Episode page {episodePage} has invalid data or pagination for anime {anime.MalId}.");
+                        foreach (var episode in episodes.Data)
+                        {
+                            if (!episodeNumbers.Add(episode.MalId))
+                                continue;
+                            hasPendingChanges = true;
+                            await unitOfWork.AnimeEpisodeRepository.AddAsync(new AnimeEpisode
+                            {
+                                AnimePage = animePage,
+                                EpisodeName = episode.Title ?? string.Empty,
+                                EpisodeNumber = episode.MalId,
+                                EpisodeContainsFiller = episode.Filler
+                            });
+                        }
+                        hasMoreEpisodes = episodes.Pagination.HasNextPage.Value;
+                        episodePage++;
+                    } while (hasMoreEpisodes);
+                    if (animePage.Id != 0)
+                        existingEpisodes[animePage.Id] = episodeNumbers;
                 }
 
-                // Optional: sleep to respect rate limits (Jikan recommends)
-                await Task.Delay(2500);
-            }
+                var saved = await unitOfWork.CompleteAsync();
+                if (hasPendingChanges && saved <= 0)
+                    throw new InvalidOperationException($"Anime import could not save page {pageNumber}.");
+                hasMore = response.Pagination.HasNextPage.Value;
+                pageNumber++;
+            } while (hasMore);
         }
         
-        public class Anime
+        private async Task<T> GetAsync<T>(string url)
         {
-            public int mal_id { get; set; }
-            public string? title { get; set; } = "";
-            public string? title_english { get; set; } = "";
-            public string status { get; set; } = "";
-            public int? episodes { get; set; }
-            public double? score { get; set; }
-            public string? synopsis { get; set; } = "";
-            public string? background { get; set; } = "";
-            public List<Genre> genres { get; set; } = [];
-            public ImageGroup images { get; set; } = new ImageGroup();
-            public string? title_japanese { get; set; } = "";
-            public Trailer trailer { get; set; } = new Trailer();
-        }
-
-        private static List<string> GetAnimeNameVariants(Anime anime)
-        {
-            HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
-
-            AddAnimeName(names, anime.title_english);
-            AddAnimeName(names, anime.title);
-            AddAnimeName(names, anime.title_japanese);
-            AddAnimeName(names, BuildAnimeName(anime));
-
-            return [.. names];
-        }
-
-        private static bool DoesAnimePageMatch(AnimePage animePage, IEnumerable<string> animeNames)
-        {
-            var existingNames = new[]
+            const int maxAttempts = 5;
+            for (var attempt = 1; attempt <= maxAttempts; attempt++)
             {
-                animePage.AnimeName,
-                animePage.AnimeEnglishName,
-                animePage.AnimeJapaneseName,
-            };
+                await Task.Delay(TimeSpan.FromMilliseconds(600));
+                HttpResponseMessage response;
+                try
+                {
+                    response = await http.GetAsync(url);
+                }
+                catch (HttpRequestException ex) when (attempt < maxAttempts)
+                {
+                    logger.LogWarning(ex, "Tenrai request failed for {Url}; retrying attempt {Attempt}", url, attempt + 1);
+                    await Task.Delay(TimeSpan.FromSeconds(attempt * 2));
+                    continue;
+                }
 
-            return existingNames
-                .Where(name => !string.IsNullOrWhiteSpace(name))
-                .Select(name => name!.Trim())
-                .Any(existingName => animeNames.Any(name => existingName.Equals(name, StringComparison.OrdinalIgnoreCase)));
+                using (response)
+                {
+                    if ((response.StatusCode == HttpStatusCode.TooManyRequests || response.StatusCode == HttpStatusCode.ServiceUnavailable ||
+                         response.StatusCode == HttpStatusCode.BadGateway || response.StatusCode == HttpStatusCode.GatewayTimeout) && attempt < maxAttempts)
+                    {
+                        var retryAfter = response.Headers.RetryAfter?.Delta;
+                        if (retryAfter is null && response.Headers.RetryAfter?.Date is DateTimeOffset retryDate)
+                            retryAfter = retryDate - DateTimeOffset.UtcNow;
+                        var delay = retryAfter.GetValueOrDefault(TimeSpan.FromSeconds(attempt * 2));
+                        logger.LogWarning("Tenrai returned {Status} for {Url}; retrying attempt {Attempt}", response.StatusCode, url, attempt + 1);
+                        if (delay > TimeSpan.Zero)
+                            await Task.Delay(delay);
+                        continue;
+                    }
+                    response.EnsureSuccessStatusCode();
+                    return await response.Content.ReadFromJsonAsync<T>(JsonOptions)
+                        ?? throw new InvalidDataException($"Tenrai returned an empty response for {url}.");
+                }
+            }
+            throw new InvalidOperationException($"Tenrai request failed for {url}.");
         }
 
-        private static string BuildAnimeName(Anime anime)
+        private static bool MergeMetadata(AnimePage page, TenraiAnime anime, List<TenraiLink> streaming, string name, bool isNewAnime)
         {
-            return FirstAvailableName(anime.title_english, anime.title, anime.title_japanese);
+            var changed = false;
+            page.AnimeName = Merge(page.AnimeName, name, isNewAnime || string.IsNullOrWhiteSpace(page.AnimeName), ref changed);
+            page.AnimeEnglishName = Merge(page.AnimeEnglishName, CleanAnimeName(anime.TitleEnglish), isNewAnime || string.IsNullOrWhiteSpace(page.AnimeEnglishName), ref changed);
+            page.AnimeJapaneseName = Merge(page.AnimeJapaneseName, CleanAnimeName(anime.TitleJapanese), isNewAnime || string.IsNullOrWhiteSpace(page.AnimeJapaneseName), ref changed);
+            page.AnimeSummary = Merge(page.AnimeSummary, anime.Synopsis ?? string.Empty, isNewAnime || string.IsNullOrWhiteSpace(page.AnimeSummary), ref changed);
+            page.AnimeImageUrl = Merge(page.AnimeImageUrl, anime.Images?.Jpg?.LargeImageUrl ?? string.Empty, isNewAnime || string.IsNullOrWhiteSpace(page.AnimeImageUrl), ref changed);
+            page.AnimeStatus = Merge(page.AnimeStatus, anime.Status, isNewAnime || string.IsNullOrWhiteSpace(page.AnimeStatus), ref changed);
+            page.AnimeJikanScore = Merge(page.AnimeJikanScore, anime.Score, isNewAnime || !page.AnimeJikanScore.HasValue, ref changed);
+            page.AnimeGenres = Merge(page.AnimeGenres, string.Join(';', anime.Genres.Select(genre => genre.Name)), isNewAnime || string.IsNullOrWhiteSpace(page.AnimeGenres), ref changed);
+            page.AnimeBackground = Merge(page.AnimeBackground, anime.Background ?? string.Empty, isNewAnime || string.IsNullOrWhiteSpace(page.AnimeBackground), ref changed);
+            page.TrailerUrl = Merge(page.TrailerUrl, anime.Trailer?.EmbedUrl ?? string.Empty, isNewAnime || string.IsNullOrWhiteSpace(page.TrailerUrl), ref changed);
+            page.EpisodeCount = Merge(page.EpisodeCount, anime.Episodes ?? 1, isNewAnime || page.EpisodeCount <= 0, ref changed);
+            page.Platforms = Merge(page.Platforms, string.Join(';', streaming.Select(link => link.Name)), isNewAnime || string.IsNullOrWhiteSpace(page.Platforms), ref changed);
+            page.Type = Merge(page.Type, anime.Type, isNewAnime || string.IsNullOrWhiteSpace(page.Type), ref changed);
+            page.EpisodeDuration = Merge(page.EpisodeDuration, anime.Duration, isNewAnime || string.IsNullOrWhiteSpace(page.EpisodeDuration), ref changed);
+            page.Rating = Merge(page.Rating, anime.Rating, isNewAnime || string.IsNullOrWhiteSpace(page.Rating), ref changed);
+            return changed;
+        }
+
+        private static T Merge<T>(T current, T incoming, bool shouldUpdate, ref bool changed)
+        {
+            if (!shouldUpdate || EqualityComparer<T>.Default.Equals(current, incoming))
+                return current;
+
+            changed = true;
+            return incoming;
+        }
+
+        private static bool DoesAnimePageMatch(AnimePage page, TenraiAnime anime)
+        {
+            var existingNames = new[] { page.AnimeName, page.AnimeEnglishName, page.AnimeJapaneseName };
+            var incomingNames = new[] { anime.Title, anime.TitleEnglish, anime.TitleJapanese };
+            return existingNames.Any(existing => incomingNames.Any(incoming => NamesEqual(existing, incoming)));
+        }
+
+        private static bool HasReliableName(AnimePage page, TenraiAnime anime)
+        {
+            return NamesEqual(page.AnimeName, anime.Title) || NamesEqual(page.AnimeName, anime.TitleEnglish) ||
+                   NamesEqual(page.AnimeEnglishName, anime.TitleEnglish);
+        }
+
+        private static bool HasConflictingNames(AnimePage page, TenraiAnime anime)
+        {
+            return NamesConflict(page.AnimeEnglishName, anime.TitleEnglish) ||
+                   NamesConflict(page.AnimeJapaneseName, anime.TitleJapanese);
+        }
+
+        private static bool NamesConflict(string? existing, string? incoming)
+        {
+            return !string.IsNullOrWhiteSpace(existing) && !string.IsNullOrWhiteSpace(incoming) && !NamesEqual(existing, incoming);
+        }
+
+        private static bool NamesEqual(string? first, string? second)
+        {
+            return !string.IsNullOrWhiteSpace(first) && !string.IsNullOrWhiteSpace(second) &&
+                   string.Equals(first.Trim(), second.Trim(), StringComparison.OrdinalIgnoreCase);
         }
 
         private static string FirstAvailableName(params string?[] names)
@@ -233,75 +217,9 @@ namespace NHA.Website.Software.Services.Anime
             return names.FirstOrDefault(name => !string.IsNullOrWhiteSpace(name))?.Trim() ?? string.Empty;
         }
 
-        private static void AddAnimeName(HashSet<string> names, string? value)
-        {
-            if (!string.IsNullOrWhiteSpace(value))
-            {
-                names.Add(value.Trim());
-            }
-        }
-
         private static string CleanAnimeName(string? value)
         {
             return value?.Trim() ?? string.Empty;
-        }
-
-        public class Trailer
-        {
-            public string? youtube_id { get; set; }
-            public string? url { get; set; }
-            public string? embed_url { get; set; }
-        }
-
-        public class Genre
-        {
-            public string name { get; set; } = "";
-        }
-
-        public class ImageGroup
-        {
-            public ImageType jpg { get; set; } = new ImageType();
-        }
-
-        public class StreamingResponse
-        {
-            public List<StreamingService> data { get; set; } = [];
-        }
-
-        public class EpisodeResponse
-        {
-            public List<Episode> data { get; set; } = [];
-        }
-
-        public class Episode
-        {
-            public int mal_id { get; set; }
-            public string Title { get; set; } = "";
-            public string TitleJapanese { get; set; } = "";
-            public string TitleRomanji { get; set; } = "";
-            public DateTimeOffset? Aired { get; set; }
-            public double? Score { get; set; }
-            public bool Filler { get; set; }
-            public bool Recap { get; set; }
-        }
-
-        public class StreamingService
-        {
-            public string name { get; set; } = "";
-            public string url { get; set; } = "";
-        }
-
-        public class ImageType
-        {
-            public string image_url { get; set; } = "";
-            public string small_image_url { get; set; } = "";
-            public string large_image_url { get; set; } = "";
-
-        }
-
-        public class ApiResponse
-        {
-            public List<Anime> data { get; set; } = [];
         }
     }
 }

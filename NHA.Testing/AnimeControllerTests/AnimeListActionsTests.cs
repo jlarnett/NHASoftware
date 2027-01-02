@@ -2,10 +2,12 @@ using System.Linq.Expressions;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using NHA.Website.Software.Controllers.AnimeControllers;
 using NHA.Website.Software.Entities.Anime;
 using NHA.Website.Software.Services.RepositoryPatternFoundationals;
+using NHA.Website.Software.Views.Anime.Vms;
 using NSubstitute;
 
 namespace NHA.Unit.Tests.AnimeControllerTests;
@@ -24,6 +26,32 @@ public class AnimeListActionsTests
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task LetterDetail_IncludesEachMatchingAnimeOnce(bool isEnglish)
+    {
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var controller = new AnimeController(null!, _unitOfWork, null!, cache, NullLogger<AnimeController>.Instance);
+        List<AnimePage> pages =
+        [
+            new() { Id = 1, AnimeName = "One Piece", AnimeJapaneseName = "ONE PIECE" },
+            new() { Id = 2, AnimeName = "One Piece", AnimeJapaneseName = null },
+            new() { Id = 3, AnimeName = "Another", AnimeJapaneseName = "Other Japanese" },
+            new() { Id = 4, AnimeName = "Overture", AnimeJapaneseName = null },
+            new() { Id = 5, AnimeName = "Unmatched", AnimeJapaneseName = "Unmatched" }
+        ];
+        _unitOfWork.AnimePageRepository.GetAllAsync(default).Returns(pages);
+
+        var result = await controller.LetterDetail(14, isEnglish);
+
+        var view = (ViewResult)result;
+        var model = (LetterIndexViewModel)view.Model!;
+        Assert.AreEqual('O', model.AlphabetLetter);
+        Assert.AreEqual(isEnglish, model.IsEnglish);
+        CollectionAssert.AreEqual(new[] { 3, 1, 2, 4 }, model.AnimeList.Select(anime => anime.Id).ToArray());
     }
 
     [TestMethod]

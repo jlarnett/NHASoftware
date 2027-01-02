@@ -70,6 +70,18 @@ Depending on the features you use, you may also need values for email and other 
 
 For local development, a good approach is to use **User Secrets** or environment variables.
 
+Development also requires `ConnectionStrings:ServiceBus` for notification publishing. In Visual Studio, right-click the web project, select **Manage User Secrets**, and add the connection string from a Service Bus shared access policy with Send permission:
+
+```json
+{
+  "ConnectionStrings:ServiceBus": "<Service Bus connection string>"
+}
+```
+
+Merge this entry with any existing user secrets; do not commit the connection string. Other environments continue to use Azure credentials.
+
+Profile links in newly created posts and comments generate a tagged notification for each distinct existing user, except the author. Notifications are processed through the Service Bus notification subscriber.
+
 ### Run the App
 
 From the repository root:
@@ -119,6 +131,8 @@ Hangfire is configured for recurring jobs, including tasks related to:
 - Anime content loading
 - Game content loading
 - Featured content selection
+
+The anime importer preserves populated page metadata and fills missing values. Existing episode counts of 1 or more are considered populated, so even the default count of 1 is not updated automatically. Existing episode records are not overwritten.
 
 The Hangfire dashboard is exposed at:
 

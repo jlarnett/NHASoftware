@@ -3,11 +3,13 @@
 @using NHA.Website.Software.FeatureManagement
 @using NHA.Website.Software.Services.AccessWarden
 @using NHA.Website.Software.Services.FriendSystem
+@using NHA.Website.Software.Services.RepositoryPatternFoundationals
 
 @inject UserManager<ApplicationUser> UserManager
 @inject IFriendSystem FriendSystem
 @inject IWarden Warden
 @inject SignInManager<ApplicationUser> SignInManager
+@inject IUnitOfWork UnitOfWork
 
 <!--Navigation Bar-->
 <nav class="navbar navbar-expand-sm border-bottom bg-body-tertiary box-shadow fixed-top p-0 site-navbar" aria-label="Main navigation">
@@ -145,6 +147,10 @@
                 @{
                     //Returns IEnumerable list of all pending FriendRequestDTOs
                     var requests = await FriendSystem.GetPendingFriendRequestsAsync(UserManager.GetUserId(User)!);
+                    var currentUserId = UserManager.GetUserId(User);
+                    var notifications = SignInManager.IsSignedIn(User) && !string.IsNullOrEmpty(currentUserId)
+                        ? await UnitOfWork.NotificationsRepository.GetForRecipientAsync(currentUserId, Context.RequestAborted)
+                        : [];
 
                     if (SignInManager.IsSignedIn(User))
                     {
@@ -153,7 +159,7 @@
                             <button type="button" title="Notifications" aria-label="Open notifications" class="btn btn-dark position-relative d-flex align-items-center justify-content-center p-1 rounded mobile-nav-button site-icon-btn shadow-sm" data-bs-toggle="modal" data-bs-target="#friendRequestModal" style="min-width:50px; min-height:50px;">
                                 <i class="bi bi-bell-fill fs-5"></i>
                                 <span id="FriendRequestCounter" class="position-absolute top-100 start-100 translate-middle badge rounded-pill bg-primary">
-                                    @requests.Count()
+                                    @(requests.Count() + notifications.Count(notification => notification.ReadAtUtc == DateTime.MinValue))
                                 </span>
                             </button>
                         </li>
@@ -174,35 +180,26 @@
         <div class="row align-items-center bg-primary">
             <!--Friend Requests Modal-->
             <div class="modal fade" id="friendRequestModal" tabindex="-1" role="dialog" aria-labelledby="friendModalLabel" aria-hidden="true">
-                <div class="modal-dialog" role="document">
+                <div class="modal-dialog modal-dialog-scrollable" role="document">
                     <div class="modal-content">
                         <div class="modal-header border-bottom justify-content-between">
-                            <h5 class="modal-title" id="friendModalLabel">Friend Requests</h5>
-                            <button type="button" class="close text-primary-emphasis" data-bs-dismiss="modal" aria-label="Close" style="font-size: 2rem;">
-                                <span aria-hidden="true">&times;</span>
-                            </button>
+                            <h5 class="modal-title" id="friendModalLabel">Notifications</h5>
+                            <div class="d-flex align-items-center gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-success" id="refreshNotificationsButton" aria-label="Refresh notifications" title="Refresh notifications">
+                                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="close text-primary-emphasis" data-bs-dismiss="modal" aria-label="Close" style="font-size: 2rem;">
+                                    <span aria-hidden="true">&times;</span>
+                                </button>
+                            </div>
                         </div>
-                        <div class="modal-body">
-                            @foreach (var item in @requests)
-                            {
-                                <div class="row border-bottom p-2" friend-request-id="@item.Id">
-                                    <div class="col-2">
-                                        <img src="~/ProfilePictures/@item.SenderUser!.ProfilePicturePath" class="img-fluid" />
-                                    </div>
-                                    <p class="col-auto"><a href="~/Users/GetProfiles?userId=@item.SenderUser.Id">@item.SenderUser.DisplayName</a> wants to be your friend!</p>
-                                    <div class="col-2">
-                                        <button class="accept-friend-request-btn btn-dark col-auto" request-id="@item.Id">Accept</button>
-                                        <button class="decline-friend-request-btn btn-dark col-auto" request-id="@item.Id">Decline</button>
-                                    </div>
-                                </div>
-
-                            }
-                            @if (!requests.Any())
-                            {
-                                <div>
-                                    No more friend requests! Go add more people! :)
-                                </div>
-                            }
+                        <div class="modal-body" data-refresh-url="@Url.Action("Content", "NotificationModal")">
+                            <div id="notificationRefreshStatus" role="status" aria-live="polite"></div>
+                            @await Html.PartialAsync("Navigation/_NotificationModalContent", (requests, notifications))
+                            <section id="notificationPostView" hidden aria-label="Post and comments" data-media-url="@Url.Content("~/api/Posts/GetPostImages/")">
+                                <button type="button" class="btn btn-outline-secondary btn-sm mb-3" id="notificationPostBack"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to notifications</button>
+                                <div id="notificationPostContent" aria-live="polite"></div>
+                            </section>
                         </div>
                     </div>
                 </div>

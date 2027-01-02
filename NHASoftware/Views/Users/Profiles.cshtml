@@ -14,7 +14,8 @@
 }
 
 <head>
-    <link rel="stylesheet" href="~/css/Profile.css">
+    <link rel="stylesheet" href="~/css/Profile.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/CommentEditor.css" asp-append-version="true">
 </head>
 
 @{
@@ -44,7 +45,7 @@
             {
 
                 <div class="border-top border-dark mb-2 profile-mutual-section">
-                    <a class="link-dark h5 profile-stat-link profile-mutual-link" role="button" href="/Users/MutualFriendsView?userIdOne=@Model.User.Id&userIdTwo=@activeUserId">@mutualFriendCount Mutual Friends</a>
+                    <a class="link-primary h5 profile-stat-link profile-mutual-link" role="button" href="/Users/MutualFriendsView?userIdOne=@Model.User.Id&userIdTwo=@activeUserId">@mutualFriendCount Mutual Friends</a>
                     <div class="d-flex flex-column flex-wrap profile-mutual-list">
                         @{
                             var mutualFriendCounter = 0;
@@ -86,7 +87,7 @@
                     
                     @if (activeUserId.Equals(Model.User.Id) || AccessWarden.IsAdmin(User))
                     {
-                        <button class="btn-dark text-light rounded-2 m-auto col profile-biography-button" id="ModifyBiography">
+                        <button type="button" class="btn m-auto col profile-biography-button profile-primary-action" id="ModifyBiography">
                             Modify
                         </button>
                     }
@@ -107,11 +108,11 @@
         <div class="col-md-4 p-4 align-self-center profile-friend-action" id="FriendRequestButton" recipientId="@Model.User.Id" senderId="@userManager.GetUserId(User)" isFriends="@isFriends" friendRequestSent="@friendRequestSent">
             @Html.AntiForgeryToken()
 
-            <a class="btn btn-outline-primary dropdown-toggle my-auto profile-friend-dropdown" href="#" role="button" id="FriendDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-                <img id="FriendRequestIcon" src="~/Images/CheckMarkIcon.png" alt="FriendCheckMarkIcon" class=" col img-fluid"/>
-                <div id="FriendDropdownText" class="d-inline-block">TEST VALUE</div>
-            </a>
-            <ul id="FriendRequestDropdownLinkContainer" class="dropdown-menu" aria-labelledby="FriendDropdown">
+            <button type="button" class="btn dropdown-toggle my-auto profile-friend-dropdown profile-primary-action" id="FriendDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                <i id="FriendRequestIcon" class="bi bi-person-plus" aria-hidden="true"></i>
+                <span id="FriendDropdownText">Send Friend Request</span>
+            </button>
+            <ul id="FriendRequestDropdownLinkContainer" class="dropdown-menu shadow-sm p-2" aria-labelledby="FriendDropdown">
             </ul>
         </div>
     </div>
@@ -183,6 +184,6 @@
     <script src="~/Scripts/Social_Feed/ContentFeed.Input.js" asp-append-version="true"></script>
     <script src="~/Scripts/Social_Feed/ContentFeedImageLoader.js" asp-append-version="true"></script>
     <script src="~/Scripts/Social_Feed/ContentFeedLoader.js" asp-append-version="true"></script>
-    <script src="~/Scripts/FriendSystem/FriendRequestButton.js"></script>
+    <script src="~/Scripts/FriendSystem/FriendRequestButton.js" asp-append-version="true"></script>
 
 }

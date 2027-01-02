@@ -24,6 +24,9 @@
             let commentText = $(commentTextboxJqueryLocator).summernote('code');
             formData.set("ParentPostId", parentPostId);
             formData.set("Summary", commentText);
+            for (const file of form.querySelector('.comment-image-input').files) {
+                formData.append('MediaFiles', file);
+            }
             return formData;
         }
 
@@ -54,6 +57,8 @@
     static ClearCommentForm(uuid) {
         var commentTextboxJqueryLocator = '[comment-textbox-uuid="' + uuid + '"]';
         $(commentTextboxJqueryLocator).summernote("reset");
+        const form = document.querySelector('[comment-form-uuid="' + uuid + '"]');
+        form.querySelector('.comment-image-input').value = '';
         $("span[unique-error-identifier$='"+ uuid +"']").hide("slow", function () { $(this).prop("hidden", true); });
     }
 }

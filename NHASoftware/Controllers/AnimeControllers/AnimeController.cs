@@ -126,7 +126,7 @@ public class AnimeController : Controller
             if (anime.AnimeJapaneseName == null)
                 continue; 
 
-            if (anime.AnimeJapaneseName.StartsWith(letter))
+            if (!anime.AnimeName.StartsWith(letter) && anime.AnimeJapaneseName.StartsWith(letter))
             {
                 animeList.Add(anime);
             }

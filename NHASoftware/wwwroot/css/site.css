@@ -364,6 +364,19 @@ h1, h2, h3, h4, h5, h6,
     height: 20em;
 }
 
+.chat-composer-input {
+    min-height: 4.5rem;
+    max-height: 12rem;
+    resize: vertical;
+}
+
+body[data-bs-theme="dark"] .chat-composer .submit-chat:hover,
+body[data-bs-theme="dark"] .chat-composer .submit-chat:focus-visible {
+    background-color: var(--bs-secondary-bg);
+    border-color: var(--bs-secondary-color);
+    color: var(--bs-body-color);
+}
+
 .o-fit {
     height: 50px;
     width: 50px;
@@ -406,6 +419,7 @@ h1, h2, h3, h4, h5, h6,
     padding: 0.65rem 0.9rem;
     border-radius: 1rem;
     line-height: 1.4;
+    white-space: pre-wrap;
     word-break: break-word;
     box-shadow: 0 0.125rem 0.35rem rgba(0, 0, 0, 0.18);
 }

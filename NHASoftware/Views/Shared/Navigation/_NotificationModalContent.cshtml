@@ -1,0 +1,123 @@
+@using NHA.Website.Software.ConsumableEntities.DTOs
+@using NHA.Website.Software.Entities.Notifications
+@using NHA.Website.Software.Services.SessionHistory
+@using NHA.Website.Software.Services.Time
+@model (List<FriendRequestDTO> Requests, List<Notification> Notifications)
+@inject IActiveSessionTracker SessionTracker
+@inject ITimeBender TimeBender
+
+@{
+    var requests = Model.Requests;
+    var notifications = Model.Notifications;
+    var notificationActorIds = notifications
+        .Where(notification => notification.NotificationType is "PostLiked" or "PostCommented" or "PostTagged" or "AcceptFriendRequest" && string.IsNullOrWhiteSpace(notification.Message))
+        .Select(notification => notification.ActorUser?.Id)
+        .OfType<string>();
+    var notificationActorLastActiveTimes = await SessionTracker.GetUsersLastActiveTimesAsync(notificationActorIds, Context.RequestAborted);
+    var notificationStatusTime = DateTime.UtcNow;
+    var badgeCount = requests.Count + notifications.Count(notification => notification.ReadAtUtc == DateTime.MinValue);
+}
+<div id="notificationModalContent" data-badge-count="@badgeCount">
+    <section aria-labelledby="friendRequestsHeading">
+        <h6 id="friendRequestsHeading">Friend requests</h6>
+        <div id="friendRequestList">
+            @foreach (var item in requests)
+            {
+                <div class="row border-bottom p-2" friend-request-id="@item.Id">
+                    <div class="col-2">
+                        <img src="~/ProfilePictures/@item.SenderUser!.ProfilePicturePath" class="img-fluid" />
+                    </div>
+                    <p class="col-auto"><a href="~/Users/GetProfiles?userId=@item.SenderUser.Id">@item.SenderUser.DisplayName</a> wants to be your friend!</p>
+                    <div class="col-2">
+                        <button class="accept-friend-request-btn btn-dark col-auto" request-id="@item.Id">Accept</button>
+                        <button class="decline-friend-request-btn btn-dark col-auto" request-id="@item.Id">Decline</button>
+                    </div>
+                </div>
+            }
+            @if (!requests.Any())
+            {
+                <div>
+                    No more friend requests! Go add more people! :)
+                </div>
+            }
+        </div>
+    </section>
+    <section class="mt-3" aria-labelledby="notificationsHeading">
+        <h6 id="notificationsHeading">Notifications</h6>
+        @Html.AntiForgeryToken()
+        @foreach (var notification in notifications)
+        {
+            <div class="notification-row d-flex align-items-center border-bottom border-secondary-subtle mb-2 p-1" data-notification-id="@notification.Id" data-unread="@(notification.ReadAtUtc == DateTime.MinValue ? "true" : "false")">
+                <div class="notification-content flex-grow-1">
+                    @if (!string.IsNullOrWhiteSpace(notification.Message))
+                    {
+                        @notification.Message
+                    }
+                    else if (notification.NotificationType is "PostLiked" or "PostCommented" or "PostTagged" or "AcceptFriendRequest")
+                    {
+                        var actionText = notification.NotificationType switch
+                        {
+                            "PostLiked" => "liked your post.",
+                            "PostCommented" => "commented on your post.",
+                            "PostTagged" => "tagged you in a post.",
+                            _ => "accepted your friend request."
+                        };
+                        var actorId = notification.ActorUser?.Id;
+                        var isActorOnline = actorId != null
+                            && notificationActorLastActiveTimes.TryGetValue(actorId, out var lastActiveTime)
+                            && lastActiveTime.HasValue
+                            && (notificationStatusTime - lastActiveTime.Value).TotalMinutes < 10;
+                        var profileOutlineClass = isActorOnline ? "border-success" : "border-secondary-subtle";
+                        var profileStatusLabel = isActorOnline ? "Online" : "Offline";
+                        Func<object?, Microsoft.AspNetCore.Html.IHtmlContent> notificationContent = @<text>
+                            <img src="~/ProfilePictures/@(notification.ActorUser?.ProfilePicturePath ?? "DefaultProfilePicture.png")" alt="" title="@profileStatusLabel" width="50" height="50" class="rounded-circle object-fit-cover flex-shrink-0 shadow border border-2 @profileOutlineClass" />
+                            <span>@(notification.ActorUser?.DisplayName ?? "Someone") @actionText <span class="visually-hidden">@profileStatusLabel</span></span>
+                            <small class="text-body-secondary ms-auto flex-shrink-0">@TimeBender.GetTimeShortHandString(@notification.CreatedAtUtc)</small>
+                        </text>;
+                        @if (notification.NotificationType == "AcceptFriendRequest" && actorId != null)
+                        {
+                            <a asp-controller="Users" asp-action="GetProfiles" asp-route-userId="@actorId" class="notification-action btn w-100 d-flex align-items-center gap-2 text-start p-2">
+                                @notificationContent(null)
+                            </a>
+                        }
+                        else if (notification.NotificationType is "PostLiked" or "PostCommented" or "PostTagged")
+                        {
+                            <button type="button" class="notification-action notification-post-action btn w-100 d-flex align-items-center gap-2 text-start p-2" data-post-url="@Url.Action("Post", "NotificationModal", new { id = notification.Id })">
+                                @notificationContent(null)
+                            </button>
+                        }
+                        else
+                        {
+                            <span class="notification-action d-flex align-items-center gap-2 text-start p-2">@notificationContent(null)</span>
+                        }
+                    }
+                    else
+                    {
+                        <span>You have a new notification.</span>
+                    }
+                </div>
+                <div class="dropdown no-hover flex-shrink-0">
+                    <button type="button" class="btn btn-sm border-0 text-body-secondary notification-menu-toggle p-2" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notification options">
+                        <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        @if (notification.ReadAtUtc == DateTime.MinValue)
+                        {
+                            <li>
+                                <button type="button" class="dropdown-item mark-notification-read-btn" notification-id="@notification.Id">
+                                    <i class="bi bi-check2 me-2" aria-hidden="true"></i>Mark as read
+                                </button>
+                            </li>
+                        }
+                        <li>
+                            <button type="button" class="dropdown-item delete-notification-btn" notification-id="@notification.Id">
+                                <i class="bi bi-trash me-2" aria-hidden="true"></i>Delete
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        }
+        <p id="noNotificationsMessage" class="mb-0 @(notifications.Count == 0 ? "" : "d-none")">No notifications yet.</p>
+    </section>
+</div>
