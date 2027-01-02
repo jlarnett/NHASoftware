@@ -120,8 +120,7 @@ function CancelFriendRequest() {
 
 function ChangeFriendRequestButtonToFriendlyState() {
     //Sets the status of the Friend Request Button to 'Friends'. Handles all state specific changes
-    ChangeFriendRequestIconToCheckmark();
-    ShowFriendRequestButtonIcon();
+    ChangeFriendRequestIcon("bi-person-check-fill");
     ChangeFriendButtonText("Friends");
     ClearFriendRequestLinkContainer();
     AppendFriendRequestBlockLinkToLinkContainer();
@@ -130,8 +129,7 @@ function ChangeFriendRequestButtonToFriendlyState() {
 
 function ChangeFriendRequestButtonToRequestedStatus() {
     //Sets the status of the Friend Request Button. Handles all state specific changes
-    ChangeFriendRequestIconToClock();
-    ShowFriendRequestButtonIcon();
+    ChangeFriendRequestIcon("bi-hourglass-split");
     ChangeFriendButtonText("Friend Request Sent");
     ClearFriendRequestLinkContainer();
     AppendFriendRequestCancelLinkToLinkContainer();
@@ -139,7 +137,7 @@ function ChangeFriendRequestButtonToRequestedStatus() {
 
 function ChangeFriendRequestButtonStartingState() {
     //Changes Button State to starting state. happens if the users are not friends, and the current user is logged into account. 
-    HideFriendRequestButtonIcon();
+    ChangeFriendRequestIcon("bi-person-plus");
     ChangeFriendButtonText("Send Friend Request");
     ClearFriendRequestLinkContainer();
     AppendFriendRequestAddLinkToLinkContainer();
@@ -152,28 +150,8 @@ function ChangeFriendButtonText(text) {
     friendButtonTextElement.text(text);
 }
 
-function ShowFriendRequestButtonIcon() {
-    //Shows the friend request button main icon.
-    let iconElement = $('#FriendRequestIcon');
-    iconElement.slideDown();
-    iconElement.show();
-}
-
-function HideFriendRequestButtonIcon() {
-    //Hides the friend request button main icon.
-    let iconElement = $('#FriendRequestIcon');
-    iconElement.slideUp();
-    iconElement.hide('slow');
-}
-
-function ChangeFriendRequestIconToClock() {
-    let iconElement = $('#FriendRequestIcon');
-    iconElement.attr("src", "/Images/Clock_Icon.png");
-}
-
-function ChangeFriendRequestIconToCheckmark() {
-    let iconElement = $('#FriendRequestIcon');
-    iconElement.attr("src", "/Images/CheckMarkIcon.png");
+function ChangeFriendRequestIcon(iconClass) {
+    $('#FriendRequestIcon').attr('class', 'bi ' + iconClass);
 }
 
 function GetFriendRequestDtoFromButton() {
@@ -197,22 +175,22 @@ function ClearFriendRequestLinkContainer() {
 
 function AppendFriendRequestRemoveLinkToLinkContainer() {
     let linkContainer = ReturnFriendRequestDropdownLinkContainer();
-    linkContainer.innerHTML += '<li><a class="dropdown-item remove-friend">Remove Friend</a></li>';
+    linkContainer.innerHTML += '<li><a class="dropdown-item d-flex align-items-center gap-2 rounded-2 remove-friend"><i class="bi bi-person-dash" aria-hidden="true"></i>Remove Friend</a></li>';
 }
 
 function AppendFriendRequestAddLinkToLinkContainer() {
     let linkContainer = ReturnFriendRequestDropdownLinkContainer();
-    linkContainer.innerHTML += '<li><a class="dropdown-item add-friend"><img src="/Images/plus_icon.png"/>Add Friend!</a></li>';
+    linkContainer.innerHTML += '<li><a class="dropdown-item d-flex align-items-center gap-2 rounded-2 add-friend"><i class="bi bi-person-plus" aria-hidden="true"></i>Add Friend!</a></li>';
 }
 
 function AppendFriendRequestBlockLinkToLinkContainer() {
     let linkContainer = ReturnFriendRequestDropdownLinkContainer();
-    linkContainer.innerHTML += '<li><a class="dropdown-item block-friend">Block Ex-Friend</a></li>';
+    linkContainer.innerHTML += '<li><a class="dropdown-item d-flex align-items-center gap-2 rounded-2 block-friend"><i class="bi bi-person-slash" aria-hidden="true"></i>Block Ex-Friend</a></li>';
 }
 
 function AppendFriendRequestCancelLinkToLinkContainer() {
     let linkContainer = ReturnFriendRequestDropdownLinkContainer();
-    linkContainer.innerHTML += '<li><a class="dropdown-item cancel-friend">Cancel Friend Request</a></li>';
+    linkContainer.innerHTML += '<li><a class="dropdown-item d-flex align-items-center gap-2 rounded-2 cancel-friend"><i class="bi bi-x-circle" aria-hidden="true"></i>Cancel Friend Request</a></li>';
 }
 
 function ReturnFriendRequestDropdownLinkContainer() {

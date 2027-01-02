@@ -21,7 +21,7 @@
 
     $('#ChsContainer').on('click', '.submit-chat' ,function (e) {
         e.preventDefault();
-        var EventBtn = $(e.target);
+        var EventBtn = $(e.currentTarget);
         var uuid = EventBtn.attr("chs-uuid");
 
         let form = document.getElementById("chs-form-" + uuid);

@@ -10,8 +10,10 @@
 
 <h1>@Model.Genre <em class="h3 text-primary">(@Model.GameList.Count)</em></h1>
 
+<partial name="_PreviewListSearch" />
 <partial name="_GamePreviewList" model="@Model.GameList" />
 
 @section Scripts {
     <script src="~/Scripts/Shared/GenrePreview.js" asp-append-version="true"></script>
+    <script src="~/Scripts/Shared/PreviewListSearch.js" asp-append-version="true"></script>
 }

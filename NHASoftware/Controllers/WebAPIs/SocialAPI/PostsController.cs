@@ -3,6 +3,7 @@ using HtmlAgilityPack;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.FeatureManagement.Mvc;
@@ -14,6 +15,7 @@ using NHA.Website.Software.Entities.Social_Entities;
 using NHA.Website.Software.Services.CacheLoadingManager;
 using NHA.Website.Software.Services.CookieMonster;
 using NHA.Website.Software.Services.FileExtensionValidator;
+using NHA.Website.Software.Services.Notifications;
 using NHA.Website.Software.Services.RepositoryPatternFoundationals;
 using NHA.Website.Software.Services.Social;
 using NHA.Website.Software.Services.Social.PostBuilderService;
@@ -39,12 +41,13 @@ public class PostsController : ControllerBase
     private readonly IPostVideoStorage _postVideoStorage;
     private readonly ICookieMonster _cookieMonster;
     private readonly IWebHostEnvironment _webHostEnvironment;
+    private readonly INotificationPublisher _notificationPublisher;
 
     public PostsController(IMapper mapper, IUnitOfWork unitOfWork, UserManager<ApplicationUser> userManager,
         ILogger<PostDTO> logger, IFileExtensionValidator validator,
         IImageDataSourceTranslator imageTranslator, IMemoryCache memoryCache,
         ICacheLoadingManager cacheLoadingManager, IPostBuilder postBuilder, IPostVideoStorage postVideoStorage,
-        ICookieMonster cookieMonster, IWebHostEnvironment webHostEnvironment)
+        ICookieMonster cookieMonster, IWebHostEnvironment webHostEnvironment, INotificationPublisher notificationPublisher)
     {
         _mapper = mapper;
         _unitOfWork = unitOfWork;
@@ -58,6 +61,7 @@ public class PostsController : ControllerBase
         _postVideoStorage = postVideoStorage;
         _cookieMonster = cookieMonster;
         _webHostEnvironment = webHostEnvironment;
+        _notificationPublisher = notificationPublisher;
     }
 
     [HttpGet]
@@ -181,14 +185,45 @@ public class PostsController : ControllerBase
     public async Task<IActionResult> CreateBasicPost([FromForm] PostDTO postdto, CancellationToken cancellationToken)
     {
         string textOnly = Regex.Replace(postdto.Summary, "<.*?>", string.Empty);
+        var isComment = postdto.ParentPostId.HasValue;
+        var mediaFiles = postdto.MediaFiles ?? [];
 
-        if (textOnly.Length < 10)
+        if (!isComment && textOnly.Length < 10)
         {
             return BadRequest(new
                 { success = false, message = "Post must be more than 10 characters long." });
         }
 
+        if (isComment && string.IsNullOrWhiteSpace(HtmlEntity.DeEntitize(textOnly)) && mediaFiles.Count == 0)
+        {
+            return BadRequest(new { success = false, message = "Enter a comment or attach an image." });
+        }
+
+        if (mediaFiles.Count > 0 && !isComment)
+        {
+            return BadRequest(new { success = false, message = "Image attachments are only supported for comments here." });
+        }
+
+        foreach (var mediaFile in mediaFiles)
+        {
+            if (!_fileExtensionValidator.CheckValidImageExtensions(mediaFile.FileName) || mediaFile.Length <= 0 || mediaFile.Length > MaxImageFileSizeBytes)
+            {
+                return BadRequest(new { success = false, message = "Comment images must be JPG, PNG, or BMP files between 1 byte and 5 MB." });
+            }
+        }
+
         var post = AssignServerSidePostParameters(postdto);
+        foreach (var mediaFile in mediaFiles)
+        {
+            using var stream = new MemoryStream();
+            await mediaFile.CopyToAsync(stream, cancellationToken);
+            post.PostImages.Add(new PostImage
+            {
+                ImageBytes = stream.ToArray(),
+                FileExtensionType = Path.GetExtension(mediaFile.FileName).ToLowerInvariant()
+            });
+        }
+
         await _unitOfWork.PostRepository.AddAsync(post, cancellationToken);
         var result = await _unitOfWork.CompleteAsync(cancellationToken);
 
@@ -198,6 +233,18 @@ public class PostsController : ControllerBase
             _cacheLoadingManager.IncrementCacheChangeCounter(CachingKeys.Posts);
 
             _logger.Log(LogLevel.Information, "Post API successfully added new post to DB {post}", newlyCreatedPost);
+
+            if (newlyCreatedPost.ParentPostId is int parentPostId)
+            {
+                await _notificationPublisher.PublishAsync(
+                    notificationType: "PostCommented",
+                    payload: new PostCommentedPayload(post.UserId, newlyCreatedPost.Id, parentPostId),
+                    correlationId: HttpContext.TraceIdentifier,
+                    ct: cancellationToken);
+            }
+
+            await PublishTaggedNotificationsAsync(newlyCreatedPost, post.UserId, cancellationToken);
+
             return Created($"/api/posts/{newlyCreatedPost.Id}", new
             {
                 success = true,
@@ -263,6 +310,8 @@ public class PostsController : ControllerBase
             _cacheLoadingManager.IncrementCacheChangeCounter(CachingKeys.Posts);
 
             _logger.Log(LogLevel.Information, "Post API successfully added new post to DB {post}", newPost);
+
+            await PublishTaggedNotificationsAsync(newPost, post.UserId, cancellationToken);
 
             return Created($"/api/posts/{newPost.Id}", new
             {
@@ -488,6 +537,44 @@ public class PostsController : ControllerBase
         post.UserId = _userManager.GetUserId(User);
 
         return post;
+    }
+
+    private async Task PublishTaggedNotificationsAsync(PostDTO post, string? actorUserId, CancellationToken cancellationToken)
+    {
+        var document = new HtmlDocument();
+        document.LoadHtml(post.Summary);
+        var links = document.DocumentNode.SelectNodes("//a[@href]");
+        if (links == null)
+            return;
+
+        var baseUri = new Uri($"{Request.Scheme}://{Request.Host}{Request.PathBase}/");
+        var profilePath = $"{Request.PathBase}/Users/GetProfiles";
+        var recipients = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var link in links)
+        {
+            var href = HtmlEntity.DeEntitize(link.GetAttributeValue("href", string.Empty));
+            if (!Uri.TryCreate(baseUri, href, out var uri)
+                || !string.Equals(uri.Scheme, baseUri.Scheme, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(uri.Authority, baseUri.Authority, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(uri.AbsolutePath.TrimEnd('/'), profilePath, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var query = QueryHelpers.ParseQuery(uri.Query);
+            if (!query.TryGetValue("userId", out var userIds) || userIds.Count != 1)
+                continue;
+
+            var recipientUserId = userIds[0];
+            if (string.IsNullOrWhiteSpace(recipientUserId) || recipientUserId == actorUserId
+                || !recipients.Add(recipientUserId))
+                continue;
+
+            if (await _userManager.FindByIdAsync(recipientUserId) == null)
+                continue;
+
+            await _notificationPublisher.PublishAsync("PostTagged",
+                new PostTaggedPayload(actorUserId, post.Id, recipientUserId), HttpContext.TraceIdentifier, cancellationToken);
+        }
     }
 
     private bool TryValidatePostMediaFile(IFormFile mediaFile, out string validationMessage)

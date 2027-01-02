@@ -26,6 +26,7 @@ jobs:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://127.0.0.1:5258
       ConnectionStrings__DefaultConnection: Server=127.0.0.1,1433;Database=NHAIntegrationTests;User Id=sa;Password=${{ secrets.SQL_SA_PASSWORD }};TrustServerCertificate=True;Encrypt=False;
+      ConnectionStrings__ServiceBus: ${{ secrets.AZURESERVICEBUS }}
       NHA_API_BASE_URL: http://127.0.0.1:5258
       SQL_SA_PASSWORD: ${{ secrets.SQL_SA_PASSWORD }}
 

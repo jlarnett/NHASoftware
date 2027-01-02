@@ -1,9 +1,8 @@
-﻿@using HtmlAgilityPack
-@using Microsoft.AspNetCore.Identity
-@using Microsoft.IdentityModel.Tokens
+﻿@using Microsoft.AspNetCore.Identity
 @using NHA.Website.Software.Entities.Identity
 @using NHA.Website.Software.Services.Social.PostBuilderService
 @using NHA.Website.Software.Services.Time
+@using NHA.Website.Software.Views.Shared.Social
 @model NHA.Website.Software.ConsumableEntities.DTOs.PostDTO
 @inject SignInManager<ApplicationUser> _SignInManager
 @inject ITimeBender _TimeBender
@@ -116,43 +115,22 @@
         <div class="col pt-2">
             <div class="col">
                 @{
-                    var doc = new HtmlDocument();
-                    doc.LoadHtml(@Model.Summary);
-
-                    IEnumerable<string> taggedObjectHref = [];
-                    IEnumerable<string> taggedObjectImages = [];
-
-                    if (Model.Summary.Contains("image-url"))
-                    {
-                        taggedObjectHref = doc.DocumentNode.SelectNodes("//a")
-                            .Select(a => a.GetAttributeValue("href", ""));
-                        taggedObjectImages = doc.DocumentNode.SelectNodes("//a")
-                            .Select(a => a.GetAttributeValue("image-url", ""));
-
-                    }
-                    var objectHref = taggedObjectHref as string[] ?? taggedObjectHref.ToArray();
-                    var objectImages = taggedObjectImages as string[] ?? taggedObjectImages.ToArray();
+                    var taggedImages = TaggedImageLinks.FromSummary(Model.Summary);
 
                     <div class="post-summary px-1">
                         @Html.Raw(Model.Summary)
                     </div>
 
-                    if (objectImages.Any())
+                    if (taggedImages.Count > 0)
                     {
                         <div class="row rounded-2">
-                            @{
-                                var counter = 0;
-                                foreach (var imageUrl in objectImages)
-                                {
-                                    if(imageUrl.IsNullOrEmpty()) continue;
-                                    <div class="col">
-                                        <a class="row text-center m-auto rounded-2 interactable" href="@objectHref[counter]">
-                                            <img src="@imageUrl" class="rounded-3 p-0" alt="Post Tag ImageUrl" />
-                                        </a>
-                                    </div>
-
-                                    counter++;
-                                }
+                            @foreach (var image in taggedImages)
+                            {
+                                <div class="col">
+                                    <a class="row text-center m-auto rounded-2 interactable" href="@image.Href">
+                                        <img src="@image.ImageUrl" class="rounded-3 p-0" alt="Post Tag ImageUrl" />
+                                    </a>
+                                </div>
                             }
                         </div>
                     }
@@ -214,11 +192,22 @@
                 <div class="comment-composer mt-3 mb-2">
                     <div class="comment-composer-shell border border-1 rounded-3 p-2 p-md-3">
                         <div class="comment-composer-editor-wrap mb-2">
-                            <textarea class="summernote-comments text-black" post-id="@Model.Id" comment-textbox-uuid="@uuid.ToString()" name="Summary"></textarea>
+                            <textarea class="summernote-comments text-black" post-id="@Model.Id" comment-textbox-uuid="@uuid.ToString()" name="Summary" aria-label="Write a comment"></textarea>
                         </div>
 
-                        <div class="comment-composer-actions d-flex justify-content-end">
-                            <button type="button" class="btn btn-primary rounded-3 px-4 comment-send-btn interactable d-inline-flex align-items-center gap-2" unique-identifier="@uuid.ToString()" parent-post-id="@Model.Id">
+                        <div class="comment-composer-actions d-flex flex-wrap align-items-center gap-2">
+                            <label class="small mb-0" for="comment-images-@uuid"><i class="bi bi-image me-1" aria-hidden="true"></i>Attach images</label>
+                            <input id="comment-images-@uuid" class="form-control form-control-sm comment-image-input" type="file" accept=".jpg,.jpeg,.png,.bmp" multiple />
+                            <div class="dropdown no-hover">
+                                <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle comment-emoji-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Insert emoji"><i class="bi bi-emoji-smile" aria-hidden="true"></i></button>
+                                <div class="dropdown-menu p-2 comment-emoji-menu" aria-label="Choose an emoji">
+                                    @foreach (var emoji in new[] { "😀", "😂", "😊", "😍", "🥰", "😎", "😭", "😮", "😢", "😡", "👍", "👎", "❤️", "🎉", "🔥", "👏" })
+                                    {
+                                        <button type="button" class="btn btn-sm comment-emoji" aria-label="Insert @emoji">@emoji</button>
+                                    }
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-primary rounded-3 px-4 comment-send-btn interactable d-inline-flex align-items-center gap-2 ms-auto" unique-identifier="@uuid.ToString()" parent-post-id="@Model.Id">
                                 <i class="bi bi-send-fill"></i>
                                 <span>Reply</span>
                             </button>

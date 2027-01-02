@@ -1,41 +1,45 @@
 using AutoMapper;
 using Azure.Extensions.AspNetCore.Configuration.Secrets;
+using Azure.Identity;
+using Azure.Messaging.ServiceBus;
+using Azure.Security.KeyVault.Secrets;
 using Hangfire;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
-using Azure.Identity;
-using Azure.Security.KeyVault.Secrets;
-using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Azure;
 using Microsoft.FeatureManagement;
-using NHA.Helpers.ImageDataSourceTranslator;
-using NHA.Website.Software.HangfireFilters;
-using NHA.Website.Software.RequestDurationMiddleware;
-using NHA.Website.Software.Services.CacheLoadingManager;
-using NHA.Website.Software.Services.RepositoryPatternFoundationals;
-using NHA.Website.Software.Services.Social;
-using NHA.Website.Software.Services.CacheGoblin;
-using NHA.Website.Software.Services.Forums;
-using NHA.Website.Software.Services.FileExtensionValidator;
-using NHA.Website.Software.Services.CookieMonster;
-using NHA.Website.Software.Services.AccessWarden;
-using NHA.Website.Software.Services.Anime;
-using NHA.Website.Software.Services.FriendSystem;
-using NHA.Website.Software.Services.SendGrid.Configuration;
 using NHA.Helpers.HtmlStringCleaner;
+using NHA.Helpers.ImageDataSourceTranslator;
 using NHA.Website.Software.DBContext;
 using NHA.Website.Software.Entities.Identity;
+using NHA.Website.Software.HangfireFilters;
 using NHA.Website.Software.Profiles;
+using NHA.Website.Software.RequestDurationMiddleware;
+using NHA.Website.Software.Services.AccessWarden;
+using NHA.Website.Software.Services.Anime;
+using NHA.Website.Software.Services.CacheGoblin;
+using NHA.Website.Software.Services.CacheLoadingManager;
 using NHA.Website.Software.Services.ChatSystem;
+using NHA.Website.Software.Services.CookieMonster;
+using NHA.Website.Software.Services.FileExtensionValidator;
+using NHA.Website.Software.Services.Forums;
+using NHA.Website.Software.Services.FriendSystem;
 using NHA.Website.Software.Services.Game;
 using NHA.Website.Software.Services.Mailgun;
+using NHA.Website.Software.Services.notifications;
+using NHA.Website.Software.Services.Notifications;
 using NHA.Website.Software.Services.ProfilePicture;
+using NHA.Website.Software.Services.RepositoryPatternFoundationals;
+using NHA.Website.Software.Services.SendGrid.Configuration;
 using NHA.Website.Software.Services.SessionHistory;
+using NHA.Website.Software.Services.Social;
 using NHA.Website.Software.Services.Social.PostBuilderService;
 using NHA.Website.Software.Services.Sponsors;
+using NHA.Website.Software.Services.TestDataSeeding;
 using NHA.Website.Software.Services.Time;
 using NHA.Website.Software.SessionTrackingMiddleware;
-using NHA.Website.Software.Services.TestDataSeeding;
 
 //Creates instance of WebApplicationBuilder Class
 var builder = WebApplication.CreateBuilder(args);
@@ -174,12 +178,13 @@ builder.Services.AddScoped<IFriendRequestRepository, FriendRequestRepository>();
 builder.Services.AddScoped<IChatMessageRepository, ChatMessageRepository>();
 builder.Services.AddScoped<IMyAnimeListRepository, MyAnimeListRepository>();
 builder.Services.AddScoped<IMyGameListRepository, MyGameListRepository>();
+builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<ITimeBender, TimeBender>();
 builder.Services.AddScoped<IPostBuilder, PostBuilder>();
 builder.Services.AddScoped<ISessionHistoryRepository, SessionHistoryRepository>();
 builder.Services.AddScoped<ISponsorAdRepository, SponsorAdRepository>();
 builder.Services.AddScoped<IActiveSessionTracker, ActiveSessionTracker>();
-builder.Services.AddScoped<IAnimeLeecher, AnimeLeecher>();
+builder.Services.AddHttpClient<IAnimeLeecher, AnimeLeecher>();
 builder.Services.AddScoped<IGameLeecher, GameLeecher>();
 builder.Services.AddScoped<IAdMaximizerService, AdMaximizerService>();
 builder.Services.AddScoped<SidebarRankingsCache>();
@@ -209,9 +214,37 @@ builder.Services.AddProblemDetails(options =>
     };
 });
 
+//Notification Service Bus Setup
+builder.Services.AddAzureClients(clients =>
+{
+    if (builder.Environment.IsDevelopment())
+    {
+        var serviceBusConnectionString = builder.Configuration.GetConnectionString("ServiceBus");
+        if (string.IsNullOrWhiteSpace(serviceBusConnectionString))
+        {
+            throw new InvalidOperationException("Configure ConnectionStrings:ServiceBus in user secrets for development.");
+        }
+
+        clients.AddServiceBusClient(serviceBusConnectionString);
+    }
+    else
+    {
+        clients.AddServiceBusClientWithNamespace("nha-notifications.servicebus.windows.net");
+    }
+
+    clients.AddClient<ServiceBusSender, ServiceBusClientOptions>(
+            (_, _, sp) => sp.GetRequiredService<ServiceBusClient>().CreateSender("notifications"))
+        .WithName("notifications");
+    clients.AddClient<ServiceBusReceiver, ServiceBusClientOptions>(
+            (_, _, sp) => sp.GetRequiredService<ServiceBusClient>().CreateReceiver("notifications"))
+        .WithName("notifications");
+});
+builder.Services.AddSingleton<INotificationPublisher, ServiceBusNotificationPublisher>();
+builder.Services.AddScoped<INotificationSubscriber, ServiceBusNotificationSubscriber>();
+
 #endregion
 
-//Creates the Web application object by calling the WebBuilder.Build() method. All services should be added before here. 
+//Creates the Web application object by calling the WebBuilder.Build() method. All services should be added before here.
 var app = builder.Build();
 await TestDataSeeder.SeedAsync(app.Services);
 
@@ -288,6 +321,9 @@ using (var scope = app.Services.GetService<IServiceScopeFactory>()!.CreateScope(
     TryRegisterRecurringJob(startupLogger, () =>
         recurringJobManager.AddOrUpdate<IAdMaximizerService>("FeaturedGameSelector", x => x.PickFeaturedGame(), Cron.Hourly),
         "FeaturedGameSelector");
+    TryRegisterRecurringJob(startupLogger, () =>
+            recurringJobManager.AddOrUpdate<INotificationSubscriber>("NotificationSubscriber", x => x.ReadAsync(CancellationToken.None), Cron.Minutely()),
+        "NotificationSubscriber");
 }
 
 //App Hang fire Configuration.

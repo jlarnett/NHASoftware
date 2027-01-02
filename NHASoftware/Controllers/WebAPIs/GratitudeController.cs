@@ -2,19 +2,29 @@
 using NHA.Website.Software.Caching;
 using NHA.Website.Software.Entities.Social_Entities;
 using NHA.Website.Software.Services.CacheLoadingManager;
+using NHA.Website.Software.Services.Notifications;
 using NHA.Website.Software.Services.RepositoryPatternFoundationals;
 namespace NHA.Website.Software.Controllers.WebAPIs;
+
 [Route("api/[controller]")]
 [ApiController]
 public class GratitudeController : ControllerBase
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICacheLoadingManager _cacheLoadingManager;
+    private readonly INotificationPublisher _notificationPublisher;
+    private readonly ILogger<GratitudeController> _logger;
 
-    public GratitudeController(IUnitOfWork unitOfWork, ICacheLoadingManager cacheLoadingManager)
+    public GratitudeController(
+        IUnitOfWork unitOfWork,
+        ICacheLoadingManager cacheLoadingManager,
+        INotificationPublisher notificationPublisher,
+        ILogger<GratitudeController> logger)
     {
         _unitOfWork = unitOfWork;
         _cacheLoadingManager = cacheLoadingManager;
+        _notificationPublisher = notificationPublisher;
+        _logger = logger;
     }
 
     [HttpPost("Userlike")]
@@ -29,6 +39,16 @@ public class GratitudeController : ControllerBase
             if (rowsAltered > 0)
             {
                 _cacheLoadingManager.IncrementCacheChangeCounter(CachingKeys.Posts);
+
+                if (!userlike.IsDislike)
+                {
+                    await _notificationPublisher.PublishAsync(
+                        notificationType: "PostLiked",
+                        payload: new { UserId = userlike.UserId, PostId = userlike.PostId },
+                        correlationId: HttpContext.TraceIdentifier,
+                        ct: HttpContext.RequestAborted);
+                }
+
                 return new JsonResult(new { success = true });
             }
         }

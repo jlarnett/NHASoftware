@@ -5,6 +5,8 @@ using NHA.Website.Software.ConsumableEntities.DTOs;
 using NHA.Website.Software.DBContext;
 using NHA.Website.Software.Entities.FriendSystem;
 using NHA.Website.Software.Services.FriendSystem;
+using NHA.Website.Software.Services.Notifications;
+
 namespace NHA.Website.Software.Controllers.WebAPIs;
 [Route("api/[controller]")]
 [ApiController]

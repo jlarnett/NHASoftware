@@ -3,6 +3,7 @@ using NHA.Website.Software.Services.ChatSystem;
 using NHA.Website.Software.Services.Forums;
 using NHA.Website.Software.Services.FriendSystem;
 using NHA.Website.Software.Services.Game;
+using NHA.Website.Software.Services.notifications;
 using NHA.Website.Software.Services.SessionHistory;
 using NHA.Website.Software.Services.Social;
 using NHA.Website.Software.Services.Sponsors;
@@ -29,5 +30,6 @@ public interface IUnitOfWork
     IReportedPostRepository ReportedPostRepository { get; }
     IMyAnimeListRepository MyAnimeListRepository { get; }
     IMyGameListRepository MyGameListRepository { get; }
+    INotificationRepository NotificationsRepository { get; }
     Task<int> CompleteAsync(CancellationToken cancellationToken = default);
 }

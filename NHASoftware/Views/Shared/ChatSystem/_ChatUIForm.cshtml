@@ -1,12 +1,13 @@
 ﻿@model NHA.Website.Software.ConsumableEntities.DTOs.ChatMessageDTO
 
-<form id="chs-form-@Model.ChsUUID" asp-controller="Chat" asp-action="SendMessage" method="post" class="row p-0" >
-    <div class="col-9 p-0">
-        <input id="chs-form-summary-@Model.ChsUUID" type="text" asp-for="Summary" class="form-control w-100"/>
-        @Html.HiddenFor(c => c.RecipientUserId)
-        @Html.HiddenFor(c => c.SenderUserId)
-    </div>
-    <div class="col p-0">
-        <input type="submit" value="SEND" class="btn btn-primary submit-chat w-100" chs-uuid="@Model.ChsUUID" />
+<form id="chs-form-@Model.ChsUUID" asp-controller="Chat" asp-action="SendMessage" method="post" class="chat-composer rounded-3 border border-secondary-subtle bg-body p-2 w-100">
+    <label class="visually-hidden" for="chs-form-summary-@Model.ChsUUID">Message</label>
+    <textarea id="chs-form-summary-@Model.ChsUUID" asp-for="Summary" class="form-control chat-composer-input" rows="2" placeholder="Write a message..."></textarea>
+    @Html.HiddenFor(c => c.RecipientUserId)
+    @Html.HiddenFor(c => c.SenderUserId)
+    <div class="d-flex justify-content-end mt-2">
+        <button type="submit" class="btn btn-outline-secondary btn-sm rounded-pill px-3 submit-chat" chs-uuid="@Model.ChsUUID" aria-label="Send chat message">
+            <i class="bi bi-send-fill me-1" aria-hidden="true"></i>Send
+        </button>
     </div>
 </form>

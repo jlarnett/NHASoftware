@@ -7,6 +7,7 @@ using NHA.Website.Software.Entities.ChatSystem;
 using NHA.Website.Software.Entities.Forums;
 using NHA.Website.Software.Entities.Game;
 using NHA.Website.Software.Entities.Identity;
+using NHA.Website.Software.Entities.Notifications;
 using NHA.Website.Software.Entities.Session;
 using NHA.Website.Software.Entities.Sponsors;
 
@@ -22,6 +23,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         builder.Entity<PostImage>().Property(p => p.MediaPath).HasMaxLength(260);
         builder.Entity<MyAnimeList>().HasIndex(item => new { item.OwnerId, item.AnimeId }).IsUnique();
         builder.Entity<MyGameList>().HasIndex(item => new { item.OwnerId, item.GameId }).IsUnique();
+        builder.Entity<AnimePage>().HasIndex(item => item.MalId).IsUnique();
     }
 
     public DbSet<ForumSection>? ForumSections { get; set; }
@@ -44,4 +46,5 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<ReportedPost> ReportedPosts { get; set; }
     public DbSet<MyAnimeList> MyAnimeLists { get; set; }
     public DbSet<MyGameList> MyGameLists { get; set; }
+    public DbSet<Notification> Notifications { get; set; }
 }

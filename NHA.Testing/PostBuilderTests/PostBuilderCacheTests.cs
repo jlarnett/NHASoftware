@@ -151,6 +151,18 @@ public class PostBuilderCacheTests
     }
 
     [TestMethod]
+    public async Task CommentsAreLoadedWithoutReadingEveryPost()
+    {
+        _unitOfWork.PostRepository.GetChildPostsWithIncludesAsync(1, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new List<Post> { new() { Id = 7, ParentPostId = 1, Summary = "Comment" } }));
+
+        var comments = await _builder.FindPostChildren(1);
+
+        Assert.AreEqual(7, comments.Single().Id);
+        await _unitOfWork.PostRepository.DidNotReceive().GetAllPostsWithIncludesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
     public async Task InvalidationRefreshesEveryCachedPage()
     {
         await _builder.RetrieveParentPosts(1, 2);

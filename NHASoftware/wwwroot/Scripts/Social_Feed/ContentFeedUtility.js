@@ -129,7 +129,32 @@
 
     static AppendCommentsToPost(uuid, comments) {
         //Appends commentPartialView "comments" to supplied uuid post
-        $("ul[unique-comment-list$=" + uuid + "]").append(comments);
+        const list = $("ul[unique-comment-list$=" + uuid + "]");
+        list.append(comments);
+        list.find('.comment-images:not([data-media-requested])').each(function () {
+            const container = $(this).attr('data-media-requested', 'true');
+            ContentFeedUtility.LoadCommentImages(container);
+        });
+    }
+
+    static LoadCommentImages(container) {
+        container.empty().text('Loading images...');
+        ContentFeedAjaxCalls.RetrieveImagesForPost(container.attr('data-comment-media-id'))
+            .then(function (mediaItems) {
+                container.empty();
+                const images = mediaItems.filter(item => !item.isVideo && item.dataSource);
+                if (images.length === 0) {
+                    container.text('Comment images are unavailable.');
+                }
+                images.forEach(function (item) {
+                    $('<img>', { src: item.dataSource, alt: 'Comment attachment', class: 'comment-image rounded-3' }).appendTo(container);
+                });
+            })
+            .catch(function () {
+                container.empty().append($('<span>').text('Could not load comment images. '))
+                    .append($('<button>', { type: 'button', class: 'btn btn-link btn-sm p-0', text: 'Retry' })
+                        .on('click', function () { ContentFeedUtility.LoadCommentImages(container); }));
+            });
     }
 
     static HideCustomPostModal() {
@@ -232,8 +257,14 @@
 
         $('.summernote-comments').summernote({
             toolbar: [
-            // [groupName, [list of button]]
+                ['style', ['bold', 'italic', 'underline', 'clear']],
+                ['para', ['ul', 'ol', 'paragraph']]
             ],
+            callbacks: {
+                onImageUpload: function () {
+                    SystemNotification.createNotification('Use Attach images to add images to your comment.');
+                }
+            },
             disableResizeEditor: true,
             placeholder: 'Write a reply...',
             height: 96,

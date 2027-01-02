@@ -248,6 +248,17 @@
         });
     });
 
+    $('#ContentFeed').on('mousedown', '.comment-emoji-toggle', function () {
+        $(this).closest('form').find('.summernote-comments').summernote('saveRange');
+    });
+
+    $('#ContentFeed').on('click', '.comment-emoji', function () {
+        const editor = $(this).closest('form').find('.summernote-comments');
+        editor.summernote('restoreRange');
+        editor.summernote('insertText', $(this).text());
+        editor.summernote('focus');
+    });
+
     $("#ContentFeed").on("click", ".comment-send-btn", function (e) { 
         e.preventDefault();
 
@@ -255,8 +266,8 @@
         let uuid = SendButton.attr("unique-identifier");
         let parentPostId = SendButton.attr("parent-post-id");
 
-
         let formData = ContentFeedInput.GetInputForm("comment", uuid, parentPostId);
+        SendButton.prop('disabled', true);
 
         ContentFeedAjaxCalls.CreatePost('/api/Posts/BasicPost', formData).then(function (response) {
 
@@ -267,15 +278,15 @@
             }
         }).catch(function (response) {
             let validationMessageElement = $("span[unique-error-identifier$='"+ uuid +"']");
-
-            if (response.responseJSON.message !== undefined) {
-                validationMessageElement.text(response.responseJSON.message);
+            let message = response.responseJSON?.message || response.responseJSON?.errors?.Summary;
+            if (!message) {
+                message = response.status === 413
+                    ? 'The selected images are too large to upload together.'
+                    : 'Unable to submit your comment. Please try again.';
             }
-            else {
-                validationMessageElement.text(response.responseJSON.errors.Summary);
-            }
-
-            validationMessageElement.prop("hidden", false).removeClass("d-none").show(100);
+            validationMessageElement.text(message).prop("hidden", false).removeClass("d-none").show(100);
+        }).always(function () {
+            SendButton.prop('disabled', false);
         });
     });
 

@@ -5,6 +5,7 @@ namespace NHA.Website.Software.Entities.Anime;
 public class AnimePage
 {
     public int Id { get; set; }
+    public int? MalId { get; set; }
 
     [DisplayName("Anime Name")]
     [MaxLength(2500)]
@@ -51,6 +52,15 @@ public class AnimePage
     public int EpisodeCount { get; set; } = 1;
 
     [DisplayName("Platforms")]
-    [MaxLength(200)]
+    [MaxLength(2000)]
     public string? Platforms { get; set; } = string.Empty;
+
+    [MaxLength(150)]
+    public string? Rating { get; set; } = string.Empty;
+
+    [MaxLength(50)]
+    public string? Type { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string? EpisodeDuration { get; set; } = string.Empty;
 }

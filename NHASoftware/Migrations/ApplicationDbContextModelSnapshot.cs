@@ -248,21 +248,40 @@ namespace NHA.Website.Software.Migrations
                     b.Property<int>("EpisodeCount")
                         .HasColumnType("int");
 
+                    b.Property<string>("EpisodeDuration")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<bool>("Featured")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("MalId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Platforms")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Rating")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.Property<string>("TrailerUrl")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("Type")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<int>("UpVotes")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("MalId")
+                        .IsUnique()
+                        .HasFilter("[MalId] IS NOT NULL");
 
                     b.ToTable("AnimePages");
                 });
@@ -705,6 +724,45 @@ namespace NHA.Website.Software.Migrations
                     b.ToTable("RemovedProfilePicturePaths");
                 });
 
+            modelBuilder.Entity("NHA.Website.Software.Entities.Notifications.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ActorUserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Data")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Message")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("NotificationType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ReadAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RecipientUserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("RecipientUserId");
+
+                    b.ToTable("Notifications");
+                });
+
             modelBuilder.Entity("NHA.Website.Software.Entities.Session.SessionHistoryEvent", b =>
                 {
                     b.Property<int>("Id")
@@ -1108,6 +1166,21 @@ namespace NHA.Website.Software.Migrations
                     b.Navigation("Game");
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("NHA.Website.Software.Entities.Notifications.Notification", b =>
+                {
+                    b.HasOne("NHA.Website.Software.Entities.Identity.ApplicationUser", "ActorUser")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId");
+
+                    b.HasOne("NHA.Website.Software.Entities.Identity.ApplicationUser", "RecipientUser")
+                        .WithMany()
+                        .HasForeignKey("RecipientUserId");
+
+                    b.Navigation("ActorUser");
+
+                    b.Navigation("RecipientUser");
                 });
 
             modelBuilder.Entity("NHA.Website.Software.Entities.Session.SessionHistoryEvent", b =>

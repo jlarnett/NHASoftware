@@ -95,8 +95,9 @@ public class PostBuilder : IPostBuilder
     /// <returns>List of comment PostDTOs</returns>
     public async Task<List<PostDTO>> FindPostChildren(int? id, CancellationToken cancellationToken = default)
     {
-        var posts = await _unitOfWork.PostRepository.GetAllPostsWithIncludesAsync(cancellationToken);
-        var childrenPosts = posts.Where(p => p.ParentPostId == id && p.IsHiddenFromUserProfile == false).ToList();
+        if (id is null) return [];
+
+        var childrenPosts = await _unitOfWork.PostRepository.GetChildPostsWithIncludesAsync(id.Value, cancellationToken);
         var postsDTOs = childrenPosts.Select(_mapper.Map<Post, PostDTO>).ToList();
         return await PopulatePostDTODetails(postsDTOs, cancellationToken);
     }

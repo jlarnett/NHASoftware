@@ -41,6 +41,46 @@ body {
     background-color: silver;
 }
 
+.notification-row[data-unread="true"] {
+    background-color: var(--bs-tertiary-bg);
+}
+
+.notification-row:hover,
+.notification-row[data-unread="true"]:hover {
+    background-color: var(--bs-secondary-bg);
+}
+
+body[data-bs-theme="light"] .notification-row {
+    background-color: var(--bs-gray-200);
+}
+
+body[data-bs-theme="light"] .notification-row[data-unread="true"] {
+    background-color: var(--bs-gray-400);
+}
+
+body[data-bs-theme="light"] .notification-row:hover {
+    background-color: var(--bs-gray-500);
+}
+
+.notification-content {
+    min-width: 0;
+}
+
+.notification-row .notification-action,
+.notification-row .notification-action:hover,
+.notification-row .notification-action:active {
+    color: var(--bs-body-color);
+    background-color: transparent;
+    border-color: transparent;
+    text-decoration: none;
+}
+
+.notification-row .notification-action:focus-visible,
+.notification-row .notification-menu-toggle:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: -2px;
+}
+
 /* Friend Request Modal Container */
 .friend-request-popup {
     position: relative;
