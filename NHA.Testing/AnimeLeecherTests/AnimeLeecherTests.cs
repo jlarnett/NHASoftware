@@ -159,7 +159,7 @@ public class AnimeLeecherTests
     }
 
     [TestMethod]
-    public async Task Import_SkipsUnnumberedEpisodes()
+    public async Task Import_PreservesZeroEpisodeNumber()
     {
         var unit = CreateUnitOfWork([], []);
         var handler = new StubHandler(request => request.RequestUri!.AbsolutePath switch
@@ -180,8 +180,9 @@ public class AnimeLeecherTests
         var pages = await unit.AnimePageRepository.GetAllAsync();
         var episodes = await unit.AnimeEpisodeRepository.GetAllAsync();
         Assert.AreEqual(1, pages.Count());
-        Assert.AreEqual(1, episodes.Count());
-        Assert.AreEqual(1, episodes.Single().EpisodeNumber);
+        Assert.AreEqual(2, episodes.Count());
+        Assert.IsTrue(episodes.Any(episode => episode.EpisodeNumber == 0));
+        Assert.IsTrue(episodes.Any(episode => episode.EpisodeNumber == 1));
     }
 
     [TestMethod]
